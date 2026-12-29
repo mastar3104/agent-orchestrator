@@ -1,43 +1,17 @@
-# Dependencies
-node_modules/
-
-# Build outputs
-dist/
-
-# Data directory (cloned repos, agent data, events)
-data/
-
-# pnpm
-.pnpm-store/
-
-# Environment files
-.env
-.env.local
-.env.*.local
-
-# Local settings
-*.local.json
-roles.local.yaml
-role-tools.local.yaml
-
-# Logs
-*.log
-npm-debug.log*
-pnpm-debug.log*
-
-# OS files
-.DS_Store
-Thumbs.db
-
-# IDE
-.idea/
-.vscode/
-*.swp
-*.swo
-
-# Claude Code (user-specific settings only)
-.claude/settings.local.json
-
 # Python
 __pycache__/
 *.pyc
+
+# Environment files
+.env
+.env.*
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Claude Code (user-specific settings only)
+.claude/settings.local.json
