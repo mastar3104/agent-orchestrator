@@ -51,12 +51,12 @@ button{font:inherit;font-weight:700;min-height:46px;padding:8px 18px;border:1px 
 .act{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}</style>
 <section id="ask" hidden>
 <h2>始める前に決めること</h2>
-<p>選んだら「回答を送る」を押すか、「回答をコピー」でチャットに貼ってください。</p>
+<p>選んだら「回答をコピー」を押して、チャットに貼ってください。</p>
 <form id="f"></form>
 </section>
 
 <style>#dec{background:var(--y);color:#101418}#dec article{border-top:1px solid #101418;padding:16px 0}#dec p{margin:4px 0}#dec .g{font-size:14px}#dec button:disabled{opacity:.5}#dec details{margin-top:14px}#dec summary{min-height:44px;cursor:pointer;font-weight:700;align-content:center}</style>
-<section id="dec" hidden><h2 id="dech"></h2><p>AIが暫定で決めて先に進んだことです。マージの前に確かめてください。「覆す」はすぐ作業に戻ります。了承は、最後にターミナルの confirm でまとめて確定します。</p><div id="decb"></div><details id="decd" hidden><summary>確認が済んだ判断と記録</summary><div id="decl"></div></details></section>
+<section id="dec" hidden><h2 id="dech"></h2><p>AIが暫定で決めて先に進んだことです。マージの前に確かめてください。覆すときは、文面をコピーしてチャットに貼ってください。了承は、最後にターミナルの confirm でまとめて確定します。</p><div id="decb"></div><details id="decd" hidden><summary>確認が済んだ判断と記録</summary><div id="decl"></div></details></section>
 
 <style>#rep article{border-top:1px solid var(--line);padding:16px 0}#rep article p{margin:4px 0}#rep .s{font-weight:700;font-size:14px}#rep a{display:inline-block;padding:10px 14px 10px 0}#rep textarea{background:var(--bg);color:var(--ink);border-color:var(--ink)}#rep button{background:var(--ink);color:var(--bg);border-color:var(--ink)}#rep button:disabled{opacity:.5}</style>
 <section id="rep" hidden><h2>クラウドからの報告</h2><p class="sub">AIの自己申告です。PRとCIを確認すると、上の図が「完了」に変わります。</p><div id="repb"></div></section>
@@ -65,11 +65,11 @@ button{font:inherit;font-weight:700;min-height:46px;padding:8px 18px;border:1px 
 <section id="chg" hidden><h2>計画と設計の変更</h2><p id="chgn" role="status"></p><div id="chgb"></div></section>
 <style>#chg article,#fb article{border-top:1px solid var(--line);padding:14px 0}#chg p,#fb p{margin:4px 0}#chg ul{margin:6px 0;padding-left:1.3em;font-size:15px}#chg .new{background:var(--y);color:#101418;padding:0 8px;font-size:14px}del{color:var(--sub)}ins{text-decoration:none;font-weight:700}
 #fb textarea,#fb select{background:var(--bg);color:var(--ink);border:1px solid var(--ink)}#fb select{font:inherit;font-size:16px;min-height:46px;padding:8px;border-radius:4px;max-width:100%}#fb button{background:var(--ink);color:var(--bg);border-color:var(--ink)}#fb button:disabled{opacity:.5}#fb .s{font-weight:700;font-size:14px}#fb .b{white-space:pre-wrap;overflow-wrap:anywhere}#fb label{display:block;margin-top:10px}</style>
-<section id="fb" hidden><h2>指摘と意見</h2><p>PRのコメント、CIの失敗、ここで書いた意見を、同じ作業の会話に戻して対応します。</p><div id="fbb"></div>
-<label for="fbs">どの作業への意見ですか</label><select id="fbs"></select><label for="fbt">意見</label><textarea id="fbt"></textarea><div class="act"><button type="button" id="fbx">意見を送る</button></div><p id="fbm" role="status"></p></section>
+<section id="fb" hidden><h2>指摘と意見</h2><p>PRのコメント、CIの失敗、チャットで伝えた意見と、その対応です。意見は、下で書いてコピーし、チャットに貼ってください。</p><div id="fbb"></div>
+<label for="fbs">どの作業への意見ですか</label><select id="fbs"></select><label for="fbt">意見</label><textarea id="fbt"></textarea><div class="act"><button type="button" id="fbx">意見をコピー</button></div><p id="fbm" role="status"></p></section>
 
 <style>#rev article{border-top:1px solid var(--line);padding:16px 0}#rev p{margin:4px 0}#rev .s{font-weight:700;font-size:14px}#rev ol,#rev ul{margin:8px 0;padding-left:1.5em}#rev li{margin-bottom:6px}#rev textarea{background:var(--bg);color:var(--ink);border-color:var(--ink)}#rev button{background:var(--ink);color:var(--bg);border-color:var(--ink)}#rev button:disabled{opacity:.5}#rev summary{min-height:44px;cursor:pointer;align-content:center}</style>
-<section id="rev" hidden><h2>レビュー</h2><p>すべてのレビューが同じ変更に対して通るまで、作業は完了になりません。CLAUDE.mdなどの既存のルールは、観点に書かなくても毎回確認します。</p><div id="revb"></div><div id="reve" hidden><div class="act"><button type="button" id="revs">観点の修正を送る</button></div><p id="revm" role="status"></p></div></section>
+<section id="rev" hidden><h2>レビュー</h2><p>すべてのレビューが同じ変更に対して通るまで、作業は完了になりません。CLAUDE.mdなどの既存のルールは、観点に書かなくても毎回確認します。</p><div id="revb"></div><div id="reve" hidden><div class="act"><button type="button" id="revs">観点の修正をコピー</button></div><p id="revm" role="status"></p></div></section>
 
 <style>.st{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.5fr) minmax(0,1.4fr) 5.5em;gap:6px 22px;padding:16px 0;border-top:1px solid var(--line)}.st p{margin:0;font-size:15px}.st .g{font-size:14px;color:var(--sub)}
 .st.gate{background:var(--y);color:#101418;padding-inline:14px;border:0;margin-block:6px}.st.gate .g{color:#101418}.st .s{font-weight:700;font-size:14px}
@@ -96,7 +96,7 @@ const D=JSON.parse(document.getElementById("data").textContent),$=i=>document.ge
 const E=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const S={todo:"未着手",doing:"進行中",wait:"確認待ち",stop:"停止中",pr:"PR確認中",done:"完了"},RS={working:"作業中",question:"質問あり",review:"完了の報告（未確認）"};
 const W=s=>s.who==="gate"?"責任者の確認":s.run==="cloud"?"AI（クラウド）":s.run==="session"?"AI（専用の会話）":s.who;
-let V=D,P=D.plan,R={},A={},db=null;
+let V=D,P=D.plan,R={},db=null;
 const C=!!P.contract;
 const BY={claude:"Claude",codex:"Codex"},RV={todo:"未実施",ok:"通過",issue:"指摘あり"},FV={ok:"問題なし",issue:"指摘",unknown:"未確認"};
 const revs=s=>(s.reviews||[]).map((v,i)=>({by:v.by,who:v.who,id:"r"+(i+1),focus:v.focus,status:"todo",added:0,results:[],other:[],...(V.state[s.id].reviews||[]).find(x=>x.id==="r"+(i+1))}));
@@ -114,10 +114,14 @@ const paint=()=>{
  $("log").innerHTML=V.log.map(l=>`<div class="log"><b>${E(l[0])}</b><span>${E(l[1])}</span></div>`).join("");
  $("ask").hidden=V.approved||!(P.questions||[]).length;
  reports();review();if(C)extra();
- if(!D.approved&&(V.fp!==D.fp||(V.plan?.version??1)!==(D.plan.version??1)))for(const[b,m]of[["revs","revm"],["send","msg"]])if($(b)){$(b).disabled=true;if($(m))$(m).textContent="計画が更新されました。ページを読み込み直してから回答してください。"}
+ if(!D.approved&&(V.fp!==D.fp||(V.plan?.version??1)!==(D.plan.version??1)))for(const[b,m]of[["revs","revm"],["copy","msg"]])if($(b)){$(b).disabled=true;if($(m))$(m).textContent="計画が更新されました。ページを読み込み直してから回答してください。"}
 };
-const post=async(m,b,id,data,done)=>{if(!db)return msg(m,"送れません。チャットで伝えてください。");b.disabled=true;
- try{await db.doc("answers/"+id).set({...data,fp:V.fp,at:new Date().toISOString()});msg(m,done);b.disabled=false;return true}catch{msg(m,"送れませんでした。チャットで伝えてください。")}b.disabled=false};
+// ページからは送らない。文面をコピーし、チャットに貼ってもらう
+const copy=async(m,txt,done="コピーしました。チャットに貼ってください。")=>{
+ if(m.nextElementSibling?.className==="out")m.nextElementSibling.remove();
+ try{await navigator.clipboard.writeText(txt);m.textContent=done}
+ catch{const o=document.createElement("textarea");o.className="out";o.readOnly=true;o.setAttribute("aria-label","コピーする文面");o.value=txt;m.after(o);o.select();m.textContent="自動でコピーできませんでした。下の文面を選択してコピーしてください。"}};
+const head=x=>`${P.title}（${P.id}）${x}`;
 const name=k=>P.steps.find(s=>s.id===k)?.title||k;
 const store={get:()=>{try{return localStorage.getItem("mission-seen-"+P.id)||""}catch{return""}},set:x=>{try{localStorage.setItem("mission-seen-"+P.id,x)}catch{}}};
 const seen=store.get();
@@ -126,26 +130,25 @@ const extra=()=>{
  $("dec").hidden=!L.length;$("dech").textContent=open.length?`確認してほしい判断が${open.length}件あります`:"未確認の判断はありません";
  for(const c of [...$("decb").children])if(!open.some(d=>"d-"+d.id===c.id))c.remove();
  for(const d of open){let c=$("d-"+d.id);
-  if(!c){c=document.createElement("article");c.id="d-"+d.id;c.innerHTML=`<h3></h3><p class="f"></p><p class="c"></p><p class="w"></p><p class="g"></p><label for="t-${E(d.id)}">覆すなら、どうしてほしいか</label><textarea id="t-${E(d.id)}"></textarea><div class="act"><button type="button">了承と伝える</button><button type="button" class="l">覆す</button></div><p class="m" role="status"></p>`;$("decb").append(c);
-   const t=c.querySelector("textarea"),m=c.querySelector(".m"),[y,n]=c.querySelectorAll("button");
-   y.onclick=()=>post(m,y,"ok-"+d.id,{kind:"ok",item:d.id},"伝えました。最後にターミナルの confirm で確定します。");
-   n.onclick=()=>t.value.trim()?post(m,n,"overturn-"+d.id+"-"+Date.now(),{kind:"overturn",item:d.id,text:t.value.trim()},"送りました。次に確認したとき、作業に戻します。"):msg(m,"どうしてほしいかを書いてください。")}
+  if(!c){c=document.createElement("article");c.id="d-"+d.id;c.innerHTML=`<h3></h3><p class="f"></p><p class="c"></p><p class="w"></p><p class="g"></p><label for="t-${E(d.id)}">覆すなら、どうしてほしいか</label><textarea id="t-${E(d.id)}"></textarea><div class="act"><button type="button">覆す文面をコピー</button></div><p class="m" role="status"></p>`;$("decb").append(c);
+   const t=c.querySelector("textarea"),m=c.querySelector(".m"),n=c.querySelector("button");
+   n.onclick=()=>t.value.trim()?copy(m,head(`の判断を覆します\n判断 ${d.id}（作業 ${d.step} ${name(d.step)}）：${d.chosen}\n→ ${t.value.trim()}`)):msg(m,"どうしてほしいかを書いてください。")}
   c.children[0].textContent=`${name(d.step)}（${d.id}）`;c.children[1].textContent=d.fact;c.children[2].innerHTML=`<b>採った案：</b>${E(d.chosen)}`;c.children[3].innerHTML=`<b>理由：</b>${E(d.why)}`;
   c.children[4].textContent=[`ほかの案：${(d.options||[]).filter(o=>o!==d.chosen).join("／")||"なし"}`,`覆すとき：${d.undo}`,d.outside&&`範囲外の修正 ${d.lines}行`,d.commits.length&&`コミット ${d.commits.join("、")}`].filter(Boolean).join("　")}
  $("decd").hidden=!rest.length;$("decl").innerHTML=rest.map(d=>`<p><b>${E(d.status)}</b> ${E(name(d.step))}：${E(d.fact)} → ${E(d.chosen)}</p>`).join("");
  const H=[...(V.plans||[])].reverse().filter(p=>p.changes.length||p.redesign);$("chg").hidden=!H.length;
  const fresh=H.filter(p=>seen&&p.at>seen).length;$("chgn").textContent=(seen?fresh?`前に見たときから${fresh}件変わりました。`:"前に見たときから変わっていません。":"")+(V.design!==D.design?"設計図が更新されています。図の反映を待っています。":"");
  $("chgb").innerHTML=H.map(p=>`<article><h3>第${E(p.version)}版 ${seen&&p.at>seen?'<span class="new">新しい変更</span>':""}</h3><p>${E(p.reason)}</p><ul>${p.redesign?"<li>設計図を変更</li>":""}${p.changes.map(c=>`<li>${E(c.kind)}：${E(c.title)}${(c.diff||[]).map(([f,a,b])=>`<br>${E(f)}：<del>${E(a||"なし")}</del> → <ins>${E(b||"なし")}</ins>`).join("")}</li>`).join("")}</ul></article>`).join("");
- const F=V.feedback||[],W2=[...F].sort((a,b)=>b.open-a.open);$("fb").hidden=!V.approved;
+ const F=V.feedback||[],W2=[...F].sort((a,b)=>b.open-a.open);$("fb").hidden=false;
  $("fbb").innerHTML=W2.map(f=>`<article><h3>${E(name(f.step))}（${E(f.id)}）</h3><p class="s">${E(f.status)}・${E(f.author)}</p><p class="b">${E(f.body)}</p>${f.answer?`<p>処置：${E(f.answer)}</p>`:""}${/^https:\/\//.test(f.url)?`<p><a href="${E(f.url)}">元の指摘を開く</a></p>`:""}</article>`).join("");
- const o=P.steps.filter(s=>s.who==="AI").map(s=>[s.id,s.title]),k=JSON.stringify(o),q=$("fbs");
+ const o=P.steps.map(s=>[s.id,s.title]),k=JSON.stringify(o),q=$("fbs");
  if(q.dataset.k!==k){const v=q.value;q.replaceChildren(...o.map(([a,b])=>new Option(b,a)));q.dataset.k=k;if(o.some(x=>x[0]===v))q.value=v}
  $("con").hidden=false;$("conb").innerHTML=[["ミッションの完了条件",P.done_when],["やらないこと",P.non_goals],["判断の規則",(P.rules||[]).map(x=>x.text)]].map(([t,l])=>`<div><h3>${t}</h3><ul>${l.map(x=>`<li>${E(x)}</li>`).join("")}</ul></div>`).join("");
  $("conr").textContent=[`範囲外の修正：${V.budget.used} / ${V.budget.lines}行`,`マージ：${P.merge==="ai"?"AI（条件がそろったとき）":"責任者"}`,(P.protected||[]).length&&`守る場所：${P.protected.join("、")}`].filter(Boolean).join("　");
  $("lgpr").hidden=false;$("ruleh").textContent="止めるのは、取り消せない判断だけ";$("rulec").hidden=false;$("rulef").hidden=true;$("rulep").textContent="作業の分け方と設計は、AIが理由を残して変えます。契約を変えるときだけ、もう一度承認を取ります。";
 };
 if(C){store.set((D.plans||[]).at(-1)?.at||new Date().toISOString());
- $("fbx").onclick=async()=>{const t=$("fbt");if(!t.value.trim())return msg($("fbm"),"意見を書いてください。");if(await post($("fbm"),$("fbx"),"fb-"+Date.now(),{kind:"feedback",step:$("fbs").value,text:t.value.trim()},"送りました。次に確認したとき、作業に戻します。"))t.value=""};
+ $("fbx").onclick=()=>{const t=$("fbt").value.trim(),k=$("fbs").value;return t?copy($("fbm"),head(`への意見\n作業 ${k}（${name(k)}）\n→ ${t}`)):msg($("fbm"),"意見を書いてください。")};
  $("steps").addEventListener("click",e=>{const k=e.target.dataset?.fb;if(k){$("fbs").value=k;setTimeout(()=>$("fbt").focus({preventScroll:true}))}})}
 const msg=(m,t)=>{m.textContent=t};
 const review=()=>{
@@ -154,10 +157,9 @@ const review=()=>{
  for(const s of L)for(const v of revs(s)){const k=`v-${s.id}-${v.id}`;let c=$(k);
   if(!c){c=document.createElement("article");c.id=k;c.innerHTML='<h3></h3><p class="s"></p><ol></ol><ul></ul><div class="e"></div>';$("revb").append(c);
    const e=c.children[4],id="i-"+k;
-   e.innerHTML=D.approved?`<details><summary>観点を追加する</summary><label for="${id}">追加する観点（1行に1つ）</label><textarea id="${id}"></textarea><div class="act"><button type="button">追加を送る</button></div></details><p class="m" role="status"></p>`:`<label for="${id}">観点を直す（1行に1つ）</label><textarea id="${id}"></textarea>`;
+   e.innerHTML=D.approved?`<details><summary>観点を追加する</summary><label for="${id}">追加する観点（1行に1つ）</label><textarea id="${id}"></textarea><div class="act"><button type="button">追加をコピー</button></div></details><p class="m" role="status"></p>`:`<label for="${id}">観点を直す（1行に1つ）</label><textarea id="${id}"></textarea>`;
    const t=e.querySelector("textarea");if(!D.approved)t.value=v.focus.join("\n");
-   const b=e.querySelector("button");if(b)b.onclick=async()=>{const m=e.querySelector(".m"),x=t.value.split("\n").map(y=>y.trim()).filter(Boolean);if(!x.length)return;if(!db)return msg(m,"送れません。チャットで伝えてください。");b.disabled=true;
-    try{await db.doc("answers/focus-"+Date.now()).set({kind:"focus",fp:V.fp,step:s.id,review:v.id,texts:x,at:new Date().toISOString()});t.value="";msg(m,"送りました。ローカルのClaudeが反映すると、上の一覧に増えます。")}catch{msg(m,"送れませんでした。チャットで伝えてください。")}b.disabled=false}}
+   const b=e.querySelector("button");if(b)b.onclick=()=>{const m=e.querySelector(".m"),x=t.value.split("\n").map(y=>y.trim()).filter(Boolean);return x.length?copy(m,head(`のレビュー観点の追加\n作業 ${s.id}（${s.title}）のレビュー ${v.id}\n${x.map(y=>"- "+y).join("\n")}`)):msg(m,"観点を書いてください。")}}
   c.children[0].textContent=`${s.title}：${v.by==="human"?v.who:BY[v.by]}`;
   c.children[1].textContent=RV[v.status]+(v.status!=="ok"&&V.state[s.id].status==="done"?"（作業の完了後に追加か変更）":"");
   c.children[2].innerHTML=v.focus.map((f,i)=>{const q=v.results[i];return `<li>${E(f)}${i>=v.focus.length-v.added?"（追加）":""}${q?` <b>${FV[q[0]]||""}</b>${q[1]?` ${E(q[1])}`:""}`:""}</li>`}).join("");
@@ -165,8 +167,9 @@ const review=()=>{
   if(D.approved)c.children[4].hidden=V.state[s.id].status==="done";
  }
 };
-if(!D.approved){$("reve").hidden=false;$("revs").onclick=async()=>{const m=$("revm");if(!db)return msg(m,"送れません。チャットで伝えてください。");$("revs").disabled=true;
- try{await db.doc("answers/reviews-v"+(D.plan.version??1)).set({kind:"reviews",fp:D.fp,items:D.plan.steps.flatMap(s=>(s.reviews||[]).map((v,i)=>({step:s.id,review:"r"+(i+1),focus:$(`i-v-${s.id}-r${i+1}`).value.split("\n").map(y=>y.trim()).filter(Boolean)}))),at:new Date().toISOString()});msg(m,"送りました。計画に反映したあと、承認はターミナルで行います。")}catch{msg(m,"送れませんでした。チャットで伝えてください。")}$("revs").disabled=false}}
+if(!D.approved){$("reve").hidden=false;$("revs").onclick=()=>{
+ const L=D.plan.steps.flatMap(s=>(s.reviews||[]).map((v,i)=>{const x=$(`i-v-${s.id}-r${i+1}`).value.split("\n").map(y=>y.trim()).filter(Boolean);return x.join("\n")===v.focus.join("\n")?"":`作業 ${s.id}（${s.title}）のレビュー r${i+1}\n${x.map(y=>"- "+y).join("\n")||"（すべて削除）"}`})).filter(Boolean);
+ return L.length?copy($("revm"),head(`第${D.plan.version??1}版のレビュー観点の修正\n次の内容に置き換えてください。\n\n${L.join("\n\n")}`)):msg($("revm"),"直した観点がありません。")}}
 const reports=()=>{
  let any=false;
  for(const s of P.steps){const r=rep(s);let c=$("r-"+s.id);
@@ -188,38 +191,29 @@ const ask=(box,s,r)=>{
  const id=q&&/^[\w-]{1,40}$/.test(q.id)?q.id:"q",key=q?`${s.id}.${r.run}.${id}`:"";
  if(box.dataset.k!==key+(q?.text||"")){box.dataset.k=key+(q?.text||"");box.replaceChildren();
   if(!q)return;
-  box.innerHTML=`<p><b>${E(q.text)}</b></p>${Array.isArray(q.options)?`<ul>${q.options.map(o=>`<li>${E(o)}</li>`).join("")}</ul>`:""}<label for="a-${E(key)}">回答</label><textarea id="a-${E(key)}"></textarea><div class="act"><button type="button">回答を送る</button></div><p class="m" role="status"></p>`;
+  box.innerHTML=`<p><b>${E(q.text)}</b></p>${Array.isArray(q.options)?`<ul>${q.options.map(o=>`<li>${E(o)}</li>`).join("")}</ul>`:""}<label for="a-${E(key)}">回答</label><textarea id="a-${E(key)}"></textarea><div class="act"><button type="button">回答をコピー</button></div><p class="m" role="status"></p>`;
   const b=box.querySelector("button"),t=box.querySelector("textarea"),m=box.querySelector(".m");
-  b.onclick=async()=>{if(!t.value.trim()||!db)return;b.disabled=true;
-   try{await db.doc("answers/"+key).set({kind:"question",step:s.id,run:r.run,question:q.text,text:t.value.trim(),at:new Date().toISOString()});m.textContent="送りました。ローカルのClaudeが次の確認で読み取ります。"}
-   catch{m.textContent="送れませんでした。チャットで回答してください。"}b.disabled=false}}
- if(q){const x=A[key],m=box.querySelector(".m");if(x&&x.question===q.text&&!m.textContent)m.textContent="送信済みの回答："+x.text;box.querySelector("button").disabled=!db}
+  b.onclick=()=>t.value.trim()?copy(m,head(`の質問への回答\n作業 ${s.id}（${s.title}）：${q.text}\n→ ${t.value.trim()}`)):msg(m,"回答を書いてください。")}
 };
 const Q=P.stop_rules;$("rules").innerHTML=[["AIが進める",Q.go],["進めて記録する",Q.note],["止まって聞く",Q.stop]].map(([t,l])=>`<div><h3>${t}</h3><ul>${l.map(x=>`<li>${E(x)}</li>`).join("")}</ul></div>`).join("");
 $("src").innerHTML=(P.sources||[]).length?"根拠："+P.sources.filter(x=>/^https:\/\//.test(x[1])).map(x=>`<a href="${E(x[1])}">${E(x[0])}</a>`).join("、"):"";
 const ASK=D.approved?[]:(P.questions||[]);
 if(ASK.length){
-$("f").innerHTML=ASK.map(a=>`<fieldset><legend>${E(a.q)}</legend><p>${E(a.note)}</p>${a.options.map((o,i)=>`<label class="o"><input type="radio" name="${E(a.id)}" id="${E(a.id)}-${i}" value="${E(o)}">${E(o)}</label>`).join("")}</fieldset>`).join("")+`<fieldset><legend><label for="note">補足、計画への修正</label></legend><textarea id="note"></textarea><div class="act"><button type="submit" id="copy">回答をコピー</button><button type="button" id="send" hidden>回答を送る</button><button type="button" class="l" id="rec">すべて推奨を選ぶ</button></div><p id="msg" role="status"></p><textarea id="out" hidden readonly aria-label="回答の文面"></textarea></fieldset>`;
+$("f").innerHTML=ASK.map(a=>`<fieldset><legend>${E(a.q)}</legend><p>${E(a.note)}</p>${a.options.map((o,i)=>`<label class="o"><input type="radio" name="${E(a.id)}" id="${E(a.id)}-${i}" value="${E(o)}">${E(o)}</label>`).join("")}</fieldset>`).join("")+`<fieldset><legend><label for="note">補足、計画への修正</label></legend><textarea id="note"></textarea><div class="act"><button type="submit" id="copy">回答をコピー</button><button type="button" class="l" id="rec">すべて推奨を選ぶ</button></div><p id="msg" role="status"></p></fieldset>`;
 const pick=a=>[...document.getElementsByName(a.id)].find(x=>x.checked)?.value.replace("（推奨）","");
 $("rec").onclick=()=>ASK.forEach(a=>$(a.id+"-0").click());
-$("send").onclick=async()=>{const b=$("send");b.disabled=true;
- try{await db.doc("answers/plan-v"+(D.plan.version??1)).set({kind:"plan",fp:D.fp,answers:ASK.map(a=>({id:a.id,q:a.q,a:pick(a)||""})),note:$("note").value,at:new Date().toISOString()});$("msg").textContent="送りました。計画への反映後、承認はターミナルで行います。"}
- catch{$("msg").textContent="送れませんでした。回答をコピーしてチャットに貼ってください。"}b.disabled=false};
-$("f").onsubmit=async e=>{e.preventDefault();
+$("f").onsubmit=e=>{e.preventDefault();
  const left=ASK.filter(a=>!pick(a)).length;
- const txt=`${P.title} 第${D.plan.version??1}版への回答\n`+ASK.map((a,i)=>`${i+1}. ${a.q}\n→ ${pick(a)||"未回答"}`).join("\n")+($("note").value?`\n補足：${$("note").value}`:"");
- try{await navigator.clipboard.writeText(txt);$("msg").textContent=left?`コピーしました。未回答が${left}件あります。`:"コピーしました。チャットに貼ってください。"}
- catch{$("out").hidden=false;$("out").value=txt;$("out").select();$("msg").textContent="自動でコピーできませんでした。下の文面を選択してコピーしてください。"}}}
+ const txt=head(`第${D.plan.version??1}版への回答\n`)+ASK.map((a,i)=>`${i+1}. ${a.q}\n→ ${pick(a)||"未回答"}`).join("\n")+($("note").value?`\n補足：${$("note").value}`:"");
+ copy($("msg"),txt,left?`コピーしました。未回答が${left}件あります。チャットに貼ってください。`:undefined)}}
 paint();
 (async()=>{
  const live=$("live"),off=()=>{live.textContent="進捗を読み込めません。表示は、このページを作った時点のものです。"};
  let timer=setTimeout(off,10000);
  try{db=await window.claude?.use("db")??null}catch{db=null}
  if(!db){clearTimeout(timer);return off()}
- if($("send"))$("send").hidden=false;
  const ok=n=>{if(!n.metadata.fromCache){clearTimeout(timer);live.textContent="進捗は自動で更新されます。"}},bad=()=>{clearTimeout(timer);off()};
  db.doc("state/current").onSnapshot(n=>{ok(n);const v=n.exists&&n.data();if(v&&v.rev>=V.rev&&v.state&&(C?v.plan?.id===P.id&&v.plan.steps.every(s=>v.state[s.id]):v.fp===D.fp&&P.steps.every(s=>v.state[s.id]))){V={...v,log:v.log||[]};if(C)P=v.plan;paint()}},bad);
- db.collection("answers").onSnapshot(n=>{A=Object.fromEntries(n.docs.map(d=>[d.id,d.data()]));reports()},bad);
  db.collection("reports").onSnapshot(n=>{R=Object.fromEntries(n.docs.map(d=>[d.id,d.data()]));paint()},bad);
 })();
 }
