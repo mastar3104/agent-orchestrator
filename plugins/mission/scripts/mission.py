@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ミッションの状態管理。計画(plan.json)は不変、進捗(events.jsonl)は追記のみ、承認(approval.json)は人だけが書く。"""
-import argparse, contextlib, datetime, hashlib, json, os, re, secrets, shlex, shutil, signal, subprocess, sys, time
+import argparse, contextlib, datetime, hashlib, io, json, os, re, secrets, shlex, shutil, signal, subprocess, sys, time
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -292,16 +292,29 @@ def validate(plan):
     return errs
 
 
+TYPED = None  # 責任者がチャットに打った /mission:… の、確認の言葉。hook の中だけで入る
+
+
 def tty_or_die():
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
-        die("この操作は人が行います。別のターミナルで同じコマンドを実行してください")
+        die("この操作は人が行います。チャットに /mission:approve などを入力するか、別のターミナルで同じコマンドを実行してください")
 
 
-def human(prompt, expect):
-    """人の操作だけを受け付ける。対話端末でない実行（AIのコマンド実行など）は拒否する。"""
+def human(prompt, expect, again="", word=""):
+    """人の操作だけを受け付ける。対話端末でも、チャットに打たれたコマンドでもない実行（AIのコマンド実行など）は拒否する。"""
+    if TYPED is not None:
+        if TYPED != (word or expect):
+            die(("入力が今の内容と違います。" if TYPED else "") + f"内容を確かめたら、次を入力してください:\n  {again} {word or expect}")
+        return
     tty_or_die()
     if input(prompt).strip() != expect:
         die("一致しないため中止しました")
+
+
+def code(mid, gate=""):
+    """今の内容を指す番号。見た後に内容が変わったら、承認できないようにする。"""
+    key = fingerprint(mid) + (F().plan_hash(mid) if F().contract(mid) else "") + gate
+    return f"{load(mid).get('version', 1)}-{hashlib.sha256(key.encode()).hexdigest()[:4]}"
 
 
 def cmd_check(a):
@@ -309,7 +322,7 @@ def cmd_check(a):
     if errs:
         die("\n".join(errs))
     print(f"計画は有効です。版: {load(a.id).get('version', 1)}")
-    print(f"承認コマンド（人が別のターミナルで実行）:\n  python3 {shlex.quote(os.path.abspath(__file__))} approve {a.id}")
+    print(f"承認コマンド（人がチャットに入力）:\n  /mission:approve {a.id} {code(a.id)}\n使えないときは、別のターミナルで:\n  python3 {shlex.quote(os.path.abspath(__file__))} approve {a.id}")
 
 
 def cmd_approve(a):
@@ -342,7 +355,7 @@ def cmd_approve(a):
                 print(f"もう一度確認が必要になるゲート: {'、'.join(again)}")
             print()
     print(f"{plan['title']} 第{ver}版\n確認: {step['title']}\n{step['detail']}")
-    human(f"承認するなら版番号 {ver} を入力: ", ver)
+    human(f"承認するなら版番号 {ver} を入力: ", ver, f"/mission:approve {a.id}" + ("" if first else f" {gate}"), code(a.id, "" if first else gate))
     if fingerprint(a.id) != seen or (c and F().plan_hash(a.id) != seen_plan):
         die("表示した後に内容が変わりました。承認していません。もう一度実行してください")
     if first:
@@ -541,7 +554,7 @@ def cmd_close(a):
         left = [k for k in st if st[k]["status"] != "done"]
         print("完了条件:\n" + "\n".join(f"- {t}" for t in plan["done_when"]))
         print(f"終わっていない作業: {'、'.join(left) or 'なし'}\n未確認の判断・処置: {len(F().pending_cards(x))}件\n未処置の指摘: {sum(f['status'] == '未処置' for f in x['feedback'])}件")
-    human("このミッションを終了するなら「終了」と入力: ", "終了")
+    human("このミッションを終了するなら「終了」と入力: ", "終了", f"/mission:close {a.id}")
     emit(a.id, type="close", text="ミッションを終了")
 
 
@@ -1153,8 +1166,7 @@ def pushed(cmd, inp):
     return [n for n in names if n not in ("HEAD", "@")]
 
 
-def hook():
-    ev = json.load(sys.stdin)
+def hook(ev):
     tool, inp, cwd = ev.get("tool_name", ""), ev.get("tool_input") or {}, ev.get("cwd") or os.getcwd()
     cmd = inp.get("command", "") if tool == "Bash" else ""
     target = inp.get("file_path") or inp.get("notebook_path") or ""
@@ -1164,8 +1176,8 @@ def hook():
             deny("承認と進捗の記録は直接編集できません。mission.py を使ってください")
     if re.search(r"approval\.json", cmd) and re.search(r">|\b(tee|cp|mv|rm|sed|python3?|node|perl)\b", cmd):
         deny("承認の記録は人だけが変更できます")
-    if re.search(r"mission\.py[\"']?\s+[\"']?(approve|resume|close|review-human|confirm)\b", cmd):
-        deny("この操作は責任者が別のターミナルで行います。コマンドを伝えて待ってください")
+    if re.search(r"mission\.py[\"']?\s+[\"']?(approve|resume|close|review-human|confirm|hook)\b", cmd):
+        deny("この操作は責任者が行います。チャットに入力するコマンド（/mission:approve など）を伝えて待ってください")
     if not (PUSH.search(cmd) or CLOUD.search(cmd) or MCP_WRITE.search(tool)):
         return
     dirs = [cwd] + [os.path.join(cwd, os.path.expanduser(m.strip("\"'"))) for m in re.findall(r"(?:\bcd|\s-C)\s+(\"[^\"]+\"|'[^']+'|[^\s;&|]+)", cmd)]
@@ -1201,10 +1213,70 @@ def hook():
                     deny("停止中の作業があり、このブランチがどの作業か分かりません。mission.py lane で登録してください")
 
 
+def from_claude():
+    """hook として Claude Code 本体から起動されたか。AIのコマンド実行は間に別のシェルが入るので、hook を装えない。"""
+    ps = lambda key, pid: subprocess.run(["/bin/ps", "-o", key, "-p", str(pid)], capture_output=True, text=True, timeout=5).stdout.strip()
+    pid = os.getppid()
+    if os.path.basename(ps("comm=", pid)) != "claude":  # hook を起動するためのシェルを1つだけ挟んでよい
+        if not re.fullmatch(r"\S*sh -c python3 -I \S*mission\.py[\"']? hook", ps("command=", pid)):
+            return False
+        pid = ps("ppid=", pid)
+    return os.path.basename(ps("comm=", pid)) == "claude"
+
+
+def typed(ev):
+    """責任者がチャットに打った /mission:… を実行する。
+
+    UserPromptExpansion は人が打ったコマンドだけで起きる。AIのSkill呼び出しや、予約した入力では起きない。
+    """
+    global TYPED
+    name, args = str(ev.get("command_name", "")), str(ev.get("command_args") or "").split()
+    act = name[8:] if name.startswith("mission:") else ""
+    if act not in ("approve", "confirm", "resume", "close") or ev.get("command_source") != "plugin":
+        return
+    out, bad = io.StringIO(), True
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            if not from_claude():
+                die("Claude Code からの起動を確認できません。別のターミナルで実行してください")
+            if not args:
+                die(f"ミッションのIDを付けてください: /mission:{act} <id>")
+            a, rest = argparse.Namespace(id=args[0], gate=None, note=None, stop=None, decision=""), args[1:]
+            if not re.fullmatch(r"[\w-]+", a.id) or not (mdir(a.id) / "plan.json").exists():
+                die(f"ミッションがありません: {a.id}")
+            if act == "approve":
+                if rest and any(s["id"] == rest[0] for s in load(a.id)["steps"]):
+                    a.gate = rest.pop(0)
+                TYPED = " ".join(rest)
+                cmd_approve(a)
+            elif act == "resume":
+                _, st, stop, _ = state(a.id)
+                if rest and rest[0] in [x["stopped"].get("id") for x in st.values() if x.get("stopped")] + [(stop or {}).get("id")]:
+                    a.stop = rest.pop(0)
+                a.decision = " ".join(rest)
+                if not a.decision:
+                    die(f"判断の内容を付けてください: /mission:resume {a.id} [停止の番号] <判断の内容>")
+                TYPED = "再開"  # 判断の内容を自分で打っているので、もう一度は聞かない
+                cmd_resume(a)
+            else:
+                TYPED = a.typed = " ".join(rest)
+                (cmd_close if act == "close" else F().cmd_confirm)(a)
+        bad = False
+    except SystemExit as e:
+        bad = bool(e.code)
+    except Exception as e:
+        out.write(f"実行できませんでした: {e}")
+    if bad:
+        print(json.dumps({"decision": "block", "reason": out.getvalue().strip(), "hookSpecificOutput": {"hookEventName": "UserPromptExpansion", "suppressOriginalPrompt": True}}, ensure_ascii=False))
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "hook":
         try:
-            hook()
+            ev = json.load(sys.stdin)
+            if ev.get("hook_event_name") == "UserPromptExpansion":
+                return typed(ev)
+            hook(ev)
         except SystemExit as e:
             if e.code:  # die で終わった。記録の破損など
                 deny("ミッションの記録を確認できませんでした。status で原因を確かめてください")

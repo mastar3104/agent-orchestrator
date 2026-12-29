@@ -30,16 +30,18 @@
 
 ## 人が行う操作
 
-AIのコマンド実行からは受け付けない。別のターミナルで実行する。パスは `check` が表示する。
+チャットに入力する。人が打ったときだけ動き、AIの呼び出しや予約した入力では動かない。
 
 ```
-python3 <path>/mission.py approve <id>              # 契約を承認。2回目からは変更点だけを表示
-python3 <path>/mission.py approve <id> --gate g1    # 途中の確認を承認
-python3 <path>/mission.py confirm <id>              # たまった判断と「直さない」をまとめて確認
-python3 <path>/mission.py resume <id> --decision "判断の内容"
-python3 <path>/mission.py review-human <id> <作業> <レビュー>
-python3 <path>/mission.py close <id>                # 終了。hookの対象から外れる
+/mission:approve <id>              # 契約の内容と番号を表示。2回目からは変更点だけ
+/mission:approve <id> <番号>       # 承認。表示した後に内容が変わっていれば通らない
+/mission:approve <id> g1 <番号>    # 途中の確認を承認
+/mission:confirm <id> [番号]       # たまった判断と「直さない」をまとめて了承。覆すものはチャットで伝える
+/mission:resume <id> [停止の番号] <判断の内容>
+/mission:close <id> 終了           # 終了。hookの対象から外れる
 ```
+
+人によるレビューと、チャットで使えないときは、別のターミナルで `python3 <path>/mission.py review-human <id> <作業> <レビュー>` のように実行する。`approve`、`confirm`、`resume --decision "…"`、`close` も同じ形で使える。
 
 ## 台帳が確かめること
 

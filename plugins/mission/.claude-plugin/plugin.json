@@ -1,6 +1,6 @@
 {
   "name": "mission",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "合意した契約の範囲でAIがマージまで仕事を進め、人は判断カードとアーティファクトで確かめる",
   "author": {
     "name": "mastar3104"

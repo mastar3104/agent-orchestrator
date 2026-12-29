@@ -372,7 +372,9 @@ def describe(kind, c):
 
 def cmd_confirm(a):
     """人の操作。たまった判断と「直さない」をまとめて確かめる。"""
-    M.tty_or_die()
+    M.TYPED = getattr(a, "typed", None)  # mission.py は、起動した側とここで別に読み込まれる
+    if M.TYPED is None:
+        M.tty_or_die()
     seen = len(M.events(a.id))  # 判断の前提を書いたログも、読んでから答えてもらう
     plan, st, _, _ = M.state(a.id)
     need_contract(plan)
@@ -381,6 +383,10 @@ def cmd_confirm(a):
         print("確認待ちはありません")
         return
     ok, no = [], []
+    if M.TYPED is not None:  # チャットからは、見せた分をまとめて了承する。覆すのは overturn
+        print("\n\n".join(describe(kind, c) for kind, c in cards) + "\n\n覆すものがあれば、了承の前にチャットで伝えてください。")
+        ok, cards = [c["id"] for _, c in cards], []
+        M.human("", "", f"/mission:confirm {a.id}", f"{len(ok)}-" + hashlib.sha256(json.dumps([seen, ok]).encode()).hexdigest()[:4])
     for kind, c in cards:
         print("\n" + describe(kind, c))
         ans = input("  了承は y、覆すなら n、後にするなら Enter: ").strip().lower()
