@@ -13,7 +13,8 @@
 ## 入れ方
 
 ```
-/plugin install mission --marketplace mastar3104/agent-orchestrator
+/plugin marketplace add mastar3104/agent-orchestrator
+/plugin install mission@agent-orchestrator
 ```
 
 ## 役割分担
