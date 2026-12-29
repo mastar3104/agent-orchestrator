@@ -5,7 +5,8 @@
 進め方はSKILLに任せ、守ることは台帳（`mission.py`）が機械的に確かめます。
 
 ```
-/plugin install mission --marketplace mastar3104/agent-orchestrator
+/plugin marketplace add mastar3104/agent-orchestrator
+/plugin install mission@agent-orchestrator
 ```
 
 使い方は [plugins/mission/README.md](plugins/mission/README.md) を見てください。

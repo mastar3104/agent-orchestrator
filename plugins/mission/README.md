@@ -3,7 +3,8 @@
 ロードマップ級の仕事をAIに任せ、人は**契約**と**マージ**で判断するためのClaude Codeプラグイン。
 
 ```
-/plugin install mission --marketplace mastar3104/agent-orchestrator
+/plugin marketplace add mastar3104/agent-orchestrator
+/plugin install mission@agent-orchestrator
 ```
 
 「ミッションとして任せたい」で計画が始まり、「ミッションを進めて」で実行と再開ができる。
