@@ -3,8 +3,11 @@
 import argparse, contextlib, datetime, hashlib, json, os, re, secrets, shlex, shutil, signal, subprocess, sys, time
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I でも flow を読めるようにする
+
 HOME = Path(os.environ.get("MISSION_HOME", Path.home() / ".claude" / "missions"))
-STATUSES = ("todo", "doing", "wait", "stop", "done")
+STATUSES = ("todo", "doing", "wait", "stop", "pr", "done")
 
 
 def die(msg):
@@ -18,7 +21,18 @@ def mdir(mid):
     return HOME / mid
 
 
+def F():
+    import flow
+    return flow
+
+
 def load(mid):
+    """画面と処理が使う計画。契約があれば、契約の項目を重ねて返す。"""
+    c = F().contract(mid)
+    return F().merge(raw_plan(mid), c) if c else raw_plan(mid)
+
+
+def raw_plan(mid):
     p = mdir(mid) / "plan.json"
     if not p.exists():
         die(f"計画がありません: {p}")
@@ -26,7 +40,10 @@ def load(mid):
 
 
 def fingerprint(mid):
-    """計画と設計図の両方が対象。どちらかが変われば承認は失効する。"""
+    """承認の対象。契約があれば契約だけ。なければ計画と設計図の両方で、どちらかが変われば承認は失効する。"""
+    c = F().contract(mid)
+    if c:
+        return F().contract_print(mid, c)
     canon = json.dumps(load(mid), ensure_ascii=False, sort_keys=True).encode()
     design = mdir(mid) / "design.html"
     return hashlib.sha256(canon + b"\0" + (design.read_bytes() if design.exists() else b"")).hexdigest()
@@ -55,9 +72,16 @@ def write_atomic(path, text):
     os.replace(tmp, path)
 
 
+HELD = set()
+
+
 @contextlib.contextmanager
 def lock(mid, name="ledger", wait=True):
-    """プロセスをまたぐ排他。落ちればOSが外すので、残ったロックの掃除は要らない。取れなければ None。"""
+    """プロセスをまたぐ排他。落ちればOSが外すので、残ったロックの掃除は要らない。取れなければ None。
+    同じプロセスの中では重ねてよい。採番や照合と、その書き込みを、1つの排他にまとめるのに使う。"""
+    if (mid, name) in HELD:
+        yield 0
+        return
     try:
         import fcntl
     except ImportError:  # Windowsでは排他なしで動く
@@ -70,8 +94,10 @@ def lock(mid, name="ledger", wait=True):
         except BlockingIOError:
             yield None
             return
+        HELD.add((mid, name))
         yield f.fileno()
     finally:
+        HELD.discard((mid, name))
         f.close()
 
 
@@ -146,7 +172,7 @@ def state(mid):
     plan = load(mid)
     st = {s["id"]: {"status": "todo", "evidence": ""} for s in plan["steps"]}
     cloud, target, done_rev, added, rounds, pend = {}, {}, {}, {}, {}, {}
-    stop, closed = None, False
+    stop, closed, held = None, False, {}
     for e in events(mid):
         if e["type"] == "step" and e["step"] in st:
             st[e["step"]] = {"status": e["status"], "evidence": e.get("evidence", "")}
@@ -169,14 +195,23 @@ def state(mid):
             target[e["step"]] = e
         elif e["type"] == "review":
             done_rev[(e["step"], e["review"])] = e
+        elif e["type"] == "stop" and e.get("scope") == "step":
+            held[e["id"]] = e
         elif e["type"] == "stop":
             stop = e
+        elif e["type"] == "resume" and e.get("stop") in held:
+            rounds.pop(held.pop(e["stop"])["step"], None)
         elif e["type"] == "resume":
             stop, rounds = None, {}
         elif e["type"] == "close":
             closed = True
     if stop and stop.get("step") in st:
         st[stop["step"]]["status"] = "stop"
+    for e in held.values():
+        if e["step"] in st:
+            st[e["step"]].update(status="stop", stopped=e)
+            for k in F().below(plan, e["step"]) | {e["step"]}:
+                st[k]["blocked"] = e["id"]
     for k, c in cloud.items():
         st[k]["cloud"] = c
     for k, c in pend.items():
@@ -194,10 +229,29 @@ def state(mid):
             live = rec if rec and k in target and fresh({**v, "focus": focus}, target[k], rec) else None
             st[k]["reviews"].append({**v, "focus": focus, "added": len(focus) - len(v["focus"]), "result": live, "status": ("ok" if live["ok"] else "issue") if live else "todo"})
     for s in plan["steps"]:
-        ready = all(st[d]["status"] == "done" for d in s.get("deps", []))
+        ready = not unmet(plan, st, s)
         if s["who"] == "gate" and st[s["id"]]["status"] == "todo" and ready:
             st[s["id"]]["status"] = "wait"
     return plan, st, stop, closed
+
+
+def unmet(plan, st, s):
+    """まだ終わっていない依存先。契約があれば、PR確認中の作業の上に続きを積める（needs_merged ならマージまで待つ）。"""
+    ok = ("done", "pr") if plan.get("contract") and not s.get("needs_merged") else ("done",)
+    return [d for d in s.get("deps", []) if st[d]["status"] not in ok]
+
+
+def not_blocked(st, step):
+    if st[step].get("blocked"):
+        die(f"停止中（{st[step]['blocked']}）の作業か、それに依存する作業です。責任者の判断を待ってください")
+
+
+def repo_of(plan, path):
+    """計画の対象リポジトリか、そのworktreeだけを受け付ける。"""
+    repo = os.path.realpath(os.path.expanduser(path))
+    if common_dir(repo) not in {common_dir(Path(r).expanduser()) for r in plan["repos"]} - {None}:
+        die("計画の repos にないリポジトリです")
+    return repo
 
 
 def validate(plan):
@@ -212,8 +266,8 @@ def validate(plan):
         for k in ("id", "who", "title", "detail", "evidence", "row"):
             if k not in s:
                 errs.append(f"作業 {s.get('id')} に {k} がありません")
-        if s.get("run", "local") not in ("local", "cloud") or s.get("output", "pr") not in ("pr", "report"):
-            errs.append(f"作業 {s.get('id')} の run は local / cloud、output は pr / report です")
+        if s.get("run", "local") not in (("local", "cloud", "session") if plan.get("contract") else ("local", "cloud")) or s.get("output", "pr") not in ("pr", "report"):
+            errs.append(f"作業 {s.get('id')} の run は local / cloud / session（契約があるとき）、output は pr / report です")
         if s.get("run") == "cloud" and s.get("who") != "AI":
             errs.append(f"作業 {s.get('id')} をクラウドで実行できるのは who が AI のときだけです")
         for v in s.get("reviews", []):
@@ -238,16 +292,20 @@ def validate(plan):
     return errs
 
 
-def human(prompt, expect):
-    """人の操作だけを受け付ける。対話端末でない実行（AIのコマンド実行など）は拒否する。"""
+def tty_or_die():
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         die("この操作は人が行います。別のターミナルで同じコマンドを実行してください")
+
+
+def human(prompt, expect):
+    """人の操作だけを受け付ける。対話端末でない実行（AIのコマンド実行など）は拒否する。"""
+    tty_or_die()
     if input(prompt).strip() != expect:
         die("一致しないため中止しました")
 
 
 def cmd_check(a):
-    errs = validate(load(a.id))
+    errs = (F().validate(a.id) if F().contract(a.id) else []) or validate(load(a.id))
     if errs:
         die("\n".join(errs))
     print(f"計画は有効です。版: {load(a.id).get('version', 1)}")
@@ -256,7 +314,8 @@ def cmd_check(a):
 
 def cmd_approve(a):
     plan, st, stop, _ = state(a.id)
-    errs = validate(plan)
+    c = F().contract(a.id)
+    errs = (F().validate(a.id) if c else []) or validate(plan)
     if errs:
         die("\n".join(errs))
     if stop:
@@ -268,15 +327,80 @@ def cmd_approve(a):
     if gate != plan["steps"][0]["id"]:
         if not approved(a.id):
             die("計画が承認後に変わっています。先に計画を承認してください")
+        F().guard(a.id)
         if st[gate]["status"] != "wait":
             die("この確認の前に終わっていない作業があります")
-    ver = str(plan.get("version", 1))
+    ver, seen, first = str(plan.get("version", 1)), fingerprint(a.id), gate == plan["steps"][0]["id"]
+    seen_plan = F().plan_hash(a.id) if c else seen
+    diff, again, last = [], [], F().last_plan(a.id) if c else None
+    if c and first:
+        show_contract(a.id, c)
+        if last and last["hash"] != seen_plan:
+            _, diff, again = F().plan_diff(a.id)
+            print("計画の変更点:\n" + "\n".join(f"- {x['kind']}：{x['title']}" + "".join(f"\n    {n}: {b} → {d}" for n, b, d in x.get("diff", [])) for x in diff))
+            if again:
+                print(f"もう一度確認が必要になるゲート: {'、'.join(again)}")
+            print()
     print(f"{plan['title']} 第{ver}版\n確認: {step['title']}\n{step['detail']}")
     human(f"承認するなら版番号 {ver} を入力: ", ver)
-    if gate == plan["steps"][0]["id"]:
-        (mdir(a.id) / "approval.json").write_text(json.dumps({"fingerprint": fingerprint(a.id), "version": ver, "at": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}), encoding="utf-8")
+    if fingerprint(a.id) != seen or (c and F().plan_hash(a.id) != seen_plan):
+        die("表示した後に内容が変わりました。承認していません。もう一度実行してください")
+    if first:
+        write_atomic(mdir(a.id) / "approval.json", json.dumps({"fingerprint": seen, "version": ver, "at": now(), **({"contract": c} if c else {})}, ensure_ascii=False))
+        if c and (not last or last["hash"] != seen_plan):
+            emit(a.id, type="plan", hash=F().snapshot(a.id), design=F().design_hash(a.id), version=plan.get("version", 1), reason="契約と一緒に承認", changes=diff, redesign=bool(last) and last.get("design") != F().design_hash(a.id))
+            F().reopen_gates(a.id, again)
     emit(a.id, type="step", step=gate, status="done", evidence=a.note or "責任者が承認")
     print("承認を記録しました")
+
+
+NAMES = {"goal": "目的", "deadline": "期限", "repos": "対象リポジトリ", "merge": "マージする人", "non_goals": "やらないこと", "done_when": "完了条件", "stop_rules": "進める・記録・止まる", "rules": "判断の規則", "external": "外部への操作", "required_reviews": "必須レビュー", "protected": "守る場所", "extra_budget": "範囲外の修正の上限", "gates": "途中の確認", "status_check": "GitHubへの表示", "title": "名前"}
+
+
+def show_contract(mid, c):
+    """初回は全体、2回目からは変わったところだけを見せる。"""
+    old = approval(mid).get("contract")
+    text = lambda v: json.dumps(v, ensure_ascii=False, indent=1)
+    print("契約の変更点:" if old else "契約:")
+    for k, name in NAMES.items():
+        if old is None and k in c:
+            print(f"- {name}: {text(c[k])}")
+        elif old is not None and old.get(k) != c.get(k):
+            print(f"- {name}\n    前: {text(old.get(k))}\n    後: {text(c.get(k))}")
+    print("この範囲の中で、作業の分け方と設計はAIが理由を残して変えます。\n")
+
+
+def contract_checks(a, plan, s, x):
+    """契約のあるミッションだけの、完了の条件。"""
+    f, k = F(), a.step
+    f.guard(a.id)
+    not_blocked({k: x}, k)
+    e = f.extras(a.id, plan, state(a.id)[1])
+    if not f.needs_pr(s) and (a.status == "pr" or (a.status == "done" and (a.pr or (x.get("target") or {}).get("pr") or f.pr_url({k: x}, e, k)))):
+        die("PRを出す作業は、計画で output を pr にしてください。契約の必須レビューが付きます")
+    if a.status not in ("pr", "done"):
+        return
+    opened = f.unsettled(e, k, f.above(plan, k)) + [c["id"] for kind, c in f.pending_cards(e) if kind == "処置" and c["step"] == k and a.status == "done"]
+    if opened:
+        die("処置が終わっていない指摘があります: " + "、".join(opened))
+    if f.loose_ends(e, k):
+        die("範囲外の変更にコミットが結び付いていません: " + "、".join(f.loose_ends(e, k)))
+    cards = [d["id"] for d in e["decisions"] if d["open"] and d["step"] in f.above(plan, k) | {k}]
+    if a.status == "done" and cards and f.needs_pr(s):
+        die("責任者の確認が済んでいない判断があります: " + "、".join(cards))
+    if k in e["recheck"]:
+        die(f"土台の作業 {'、'.join(e['recheck'][k])} が変わっています。確かめてから recheck を記録してください")
+    if a.status == "done" and f.needs_pr(s):
+        m = e["merged"].get(k)
+        if not m:
+            die("PRを成果にする作業は、マージを track で確認してから完了になります。マージ待ちなら pr にしてください")
+        if x["reviews"] and (x.get("target") or {}).get("sha") != m["sha"]:
+            die("レビューしていないコミットがマージされています。review-start からやり直してください")
+
+
+def pr_repo(plan, pr):
+    """計画のリポジトリのうち、そのPRのもの。"""
+    return next((r for r in (os.path.realpath(os.path.expanduser(r)) for r in plan["repos"]) if slug(sh(["git", "-C", r, "remote", "get-url", "origin"])[1]) == slug(pr)), None)
 
 
 def cmd_step(a):
@@ -291,17 +415,21 @@ def cmd_step(a):
         die("計画が未承認か、承認後に変わっています。責任者の承認を待ってください")
     if stop:
         die("停止中です。責任者の判断を待ってください")
-    left = [d for d in s.get("deps", []) if st[d]["status"] != "done"]
-    if a.status in ("doing", "done") and left:
+    if plan.get("contract"):
+        contract_checks(a, plan, s, st[a.step])
+    elif a.status == "pr":
+        die("pr は、契約のあるミッションで使えます")
+    left = unmet(plan, st, s)
+    if a.status in ("doing", "pr", "done") and left:
         die(f"先に終える作業があります: {', '.join(left)}")
-    if a.status == "done" and not a.evidence:
+    if a.status in ("pr", "done") and not a.evidence:
         die("完了には --evidence（証拠の場所や結果）が必要です")
     evidence = a.evidence or ""
     x = st[a.step]
     cloud, tgt, revs = x.get("cloud"), x.get("target"), x["reviews"]
     if a.status == "todo" and x.get("pending"):
         die("クラウドの起動結果が分かっていません。先に dispatch の --session か --retry で確定してください")
-    if a.status == "done":
+    if a.status in ("pr", "done"):
         if revs:
             if not tgt:
                 die("レビューが始まっていません。review-start を実行してください")
@@ -309,20 +437,46 @@ def cmd_step(a):
             if left:
                 die("通っていないレビューがあります: " + ", ".join(left))
         pr = a.pr or (tgt or {}).get("pr")
-        if s.get("output", "pr" if cloud else "") == "pr" and not pr:
+        if (F().needs_pr(s) if plan.get("contract") else s.get("output", "pr" if cloud else "") == "pr") and not pr:
             die("PRを成果にする作業の完了には --pr <URL> が必要です。報告だけでは完了にできません")
+        if plan.get("contract") and (tgt or {}).get("pr") and pr.rstrip("/") != tgt["pr"].rstrip("/"):
+            die("レビューしたPRと違います")
         if pr:
-            d = pr_info(cloud["repo"] if cloud else (tgt or {}).get("repo") or plan["repos"][0], pr, cloud["run"] if cloud else None)
-            check_ci(d)
+            d = pr_info(cloud["repo"] if cloud else (tgt or {}).get("repo") or (pr_repo(plan, pr) if plan.get("contract") else None) or plan["repos"][0], pr, cloud["run"] if cloud else None)
+            if plan.get("contract") and a.status == "done" and (d["state"] != "MERGED" or F().extras(a.id, plan, st)["merged"][a.step]["pr"].rstrip("/") != pr.rstrip("/")):
+                die("このPRのマージを確認できていません。track で確認してください")
+            if d["state"] == "MERGED" and plan.get("contract"):  # 失敗は指摘として処置済み。やり直せないCIを待ち続けない
+                left = [n for n, (r, _) in F().ci(d).items() if r not in F().GOOD + F().BAD]
+                seen_ci = {f["ext"] for f in F().extras(a.id, plan, st)["feedback"] if f["src"] == "ci" and f["step"] == a.step}
+                left += [n for n, (r, _) in F().ci(d).items() if r in F().BAD and f"ci:{pr}:{n}" not in seen_ci]
+                if left or not F().ci(d):
+                    die("CIが終わっていないか、失敗を取り込んでいません。track で確認してください: " + ("、".join(left) or "チェックがありません"))
+            else:
+                check_ci(d)
             if revs and d["headRefOid"] != tgt["sha"]:
                 die("レビューの後にPRが更新されています。もう一度 review-start からやり直してください")
             if revs and tgt.get("ref") and d["baseRefName"] != tgt["ref"]:
                 die("レビューの後にPRのマージ先が変わっています。もう一度 review-start からやり直してください")
             evidence += f"（{pr} {d['headRefOid'][:8]}、CI {len(d['statusCheckRollup'])}件を確認）"
+            if a.status == "pr" and not (tgt or {}).get("ref") and (revs or plan.get("protected")):  # 手元のコミットで見たときは、PRの中身と同じ差分かを確かめる
+                if d["state"] == "MERGED":
+                    die("すでにマージされています。レビューの後、track で確認して done にしてください")
+                repo = pr_repo(plan, pr)
+                base = pr_base(repo, pr, d)
+                if revs and base != tgt["base"]:
+                    die("レビューした差分と、PRに含まれる差分が違います。review-start --pr でやり直してください")
+                F().check_paths(plan, F().extras(a.id, plan, st), a.step, {"repo": repo, "base": base, "sha": d["headRefOid"]})
+            if plan.get("contract"):
+                lost = F().not_in_pr(plan, F().extras(a.id, plan, st), a.step, pr, d)
+                if lost:
+                    die(f"直したコミットがPRに入っていません: {'、'.join(lost)}。push するか、dispose をやり直してください")
         elif revs and current_sha(tgt) != tgt["sha"]:
             die("レビューの後に対象が変わっています。もう一度 review-start からやり直してください")
         if revs:
             evidence += f"（レビュー {len(revs)}件が通過）"
+    if a.status == "pr":
+        emit(a.id, _rev=seen, type="lane", step=a.step, pr=pr, ref=d["baseRefName"], seen=d["headRefOid"])
+        seen += 1
     emit(a.id, _rev=seen, type="step", step=a.step, status=a.status, evidence=evidence)
     print(f"{s['title']}: {a.status}")
 
@@ -333,34 +487,76 @@ def cmd_log(a):
 
 
 def cmd_stop(a):
-    if state(a.id)[2]:
-        die("すでに停止中です")
-    emit(a.id, type="stop", step=a.step, fact=a.fact, impact=a.impact, options=a.option, recommend=a.recommend)
-    for sid, x in state(a.id)[1].items():
-        if x.get("cloud") and x["status"] in ("doing", "stop"):
+    plan, st, stop, _ = state(a.id)
+    if a.step not in st:
+        die(f"作業がありません: {a.step}")
+    if stop:
+        die("すでに全体が停止中です")
+    c = plan.get("contract")
+    if a.path and not c:
+        die("--path は、契約のあるミッションで使えます")
+    if c and a.whole and a.whole not in F().WHOLE:
+        die("全体を止める理由は " + " / ".join(F().WHOLE) + " です")
+    if c and not a.whole and st[a.step].get("stopped"):
+        die("この作業はすでに停止中です")
+    one = c and not a.whole
+    with lock(a.id):
+        extra = {"id": F().new_id(a.id, "stop", "x"), "scope": "step" if one else "all", "paths": a.path or [], "whole": a.whole or ""} if c else {}
+        emit(a.id, type="stop", step=a.step, fact=a.fact, impact=a.impact, options=a.option, recommend=a.recommend, **extra)
+    plan, st, _, _ = state(a.id)
+    for sid, x in st.items():
+        if x.get("cloud") and x["status"] in ("doing", "stop", "pr") and (not one or x.get("blocked")):
             ok, msg = send(a.id, sid, x["cloud"], "停止してください。新しい変更、push、PRの操作をせず、ここまでの状態を報告に書いて待ってください。")
             print(f"クラウドの作業 {sid}: {'停止を依頼しました（届くまで時間がかかることがあります）' if ok else '停止を伝えられませんでした。画面から止めてください ' + x['cloud']['url'] + ' ' + msg}")
-    print("停止を記録しました。全作業を止め、アーティファクトを更新して責任者に聞いてください")
+    if one:
+        print(f"停止 {extra['id']} を記録しました。止まるのは作業 {'、'.join(k for k in st if st[k].get('blocked') == extra['id'])} です。ほかの作業は続けてください")
+    else:
+        print("停止を記録しました。全作業を止め、アーティファクトを更新して責任者に聞いてください")
 
 
 def cmd_resume(a):
-    if not state(a.id)[2]:
+    plan, st, stop, _ = state(a.id)
+    held = {x["stopped"]["id"]: x["stopped"] for x in st.values() if x.get("stopped")}
+    if not stop and not held:
         die("停止していません")
+    if not stop and not a.stop and len(held) > 1:
+        die("どの停止か --stop で指定してください: " + "、".join(held))
+    if a.stop:
+        e = stop if stop and stop.get("id") == a.stop else held.get(a.stop)
+    else:
+        e = stop or next(iter(held.values()))
+    if not e:
+        die(f"停止がありません: {a.stop}")
+    if plan.get("contract"):
+        print(f"作業 {e['step']}：{e['fact']}\n判断：{a.decision}" + (f"\n変更を認める場所：{', '.join(e['paths'])}" if e.get("paths") else ""))
     human("判断の内容を確認したら「再開」と入力: ", "再開")
-    emit(a.id, type="resume", text=a.decision)
-    print("再開を記録しました。計画を変えた場合は approve も必要です")
+    emit(a.id, type="resume", text=a.decision, **({"stop": e["id"], "step": e["step"]} if e.get("id") else {}))
+    print("再開を記録しました。" + ("契約" if plan.get("contract") else "計画") + "を変えた場合は approve も必要です")
 
 
 def cmd_close(a):
+    plan, st, _, _ = state(a.id)
+    if plan.get("contract"):
+        x = F().extras(a.id, plan, st)
+        left = [k for k in st if st[k]["status"] != "done"]
+        print("完了条件:\n" + "\n".join(f"- {t}" for t in plan["done_when"]))
+        print(f"終わっていない作業: {'、'.join(left) or 'なし'}\n未確認の判断・処置: {len(F().pending_cards(x))}件\n未処置の指摘: {sum(f['status'] == '未処置' for f in x['feedback'])}件")
     human("このミッションを終了するなら「終了」と入力: ", "終了")
     emit(a.id, type="close", text="ミッションを終了")
 
 
 def cmd_status(a):
     plan, st, stop, closed = state(a.id)
-    print(json.dumps({"id": a.id, "approved": approved(a.id), "stopped": bool(stop), "stop": stop, "closed": closed,
+    more = {}
+    if plan.get("contract"):
+        x = F().extras(a.id, plan, st)
+        e = F().last_plan(a.id)
+        more = {"plan_recorded": bool(e and e["hash"] == F().plan_hash(a.id)), "blocked": {k: v["blocked"] for k, v in st.items() if v.get("blocked")},
+                "feedback": {f["id"]: f"{f['step']} {f['status']}: {f['body'][:120]}" for f in x["feedback"] if f["open"]}, "confirm": [c["id"] for _, c in F().pending_cards(x)],
+                "in_review": [k for k, v in st.items() if v["status"] == "pr"], "recheck": F().bases(x), "outside_lines": f"{F().spent(x)}/{plan['extra_budget']['lines']}"}
+    print(json.dumps({"id": a.id, **more, "approved": approved(a.id), "stopped": bool(stop), "stop": stop, "closed": closed,
                       "reviews": {k: {q["id"]: f"{q['by']}: {q['status']}" for q in v["reviews"]} for k, v in st.items() if v["reviews"] and v["status"] == "doing"},
-                      "next": [s["id"] for s in plan["steps"] if s["who"] == "AI" and st[s["id"]]["status"] == "todo" and all(st[d]["status"] == "done" for d in s.get("deps", []))],
+                      "next": [s["id"] for s in plan["steps"] if s["who"] == "AI" and st[s["id"]]["status"] == "todo" and not st[s["id"]].get("blocked") and not unmet(plan, st, s)],
                       "cloud": [k for k, v in st.items() if v.get("cloud") and v["status"] == "doing"],
                       "waiting": [s["id"] for s in plan["steps"] if st[s["id"]]["status"] == "wait"], "steps": {k: {f: v[f] for f in ("status", "evidence", "cloud", "pending") if f in v} for k, v in st.items()}}, ensure_ascii=False, indent=1))
 
@@ -482,10 +678,21 @@ def pr_info(repo, pr, run=None):
     return d
 
 
+def read_docs(path):
+    """アーティファクトのデータベースから読んだ文書を、{id: 中身} にそろえる。"""
+    raw = Path(path).read_text(encoding="utf-8")
+    try:
+        docs = json.loads(raw)
+    except ValueError:
+        docs = [json.loads(x) for x in raw.splitlines() if x.strip().startswith("{")]
+    docs = docs.get("docs", [docs]) if isinstance(docs, dict) else docs
+    return {d["id"]: d["data"] for d in docs if isinstance(d, dict) and isinstance(d.get("data"), dict) and "id" in d}
+
+
 def check_ci(d):
     if d.get("isDraft"):
         die("PRが下書きのままです")
-    checks = d.get("statusCheckRollup") or []
+    checks = [c for c in d.get("statusCheckRollup") or [] if c.get("context") != F().CHECK]
     bad = [c.get("name") or c.get("context") for c in checks if (c.get("conclusion") or c.get("state") or "PENDING") not in ("SUCCESS", "NEUTRAL", "SKIPPED")]
     if not checks or bad:
         die("CIが通っていません: " + (", ".join(map(str, bad)) or "チェックがありません"))
@@ -507,6 +714,8 @@ def review_ctx(mid, step, need_target=True):
         die("レビューが設定された作業ではありません")
     if closed or stop or not approved(mid):
         die("未承認、停止中、または終了したミッションです")
+    F().guard(mid)
+    not_blocked(st, step)
     if st[step]["status"] != "doing":
         die("進行中の作業だけをレビューできます")
     if need_target and not st[step].get("target"):
@@ -537,6 +746,19 @@ def review_prompt(plan, s, v, t, d):
         "", "次の形のJSONだけを返してください。target は下の値をそのまま写してください。", f'{{"target":"{t["sha"][:12]}",' + '"results":[{"focus":1,"verdict":"ok|issue|unknown","note":"根拠"}],"other":[{"blocking":false,"note":""}],"summary":"100字以内"}'])
 
 
+def pr_base(repo, pr, d):
+    """PRに実際に含まれる変更の始点。マージ先が進んだだけなら変わらない。"""
+    n = re.search(r"/pull/(\d+)", pr).group(1)
+    code, _, err = sh(["git", "-C", repo, "fetch", "--quiet", "origin", d["baseRefName"], f"refs/pull/{n}/head"], timeout=300)
+    tip = sh(["git", "-C", repo, "ls-remote", "origin", f"refs/heads/{d['baseRefName']}"])[1].split("\t")[0]
+    if code or not tip:
+        die(f"PRを取得できません: {err}")
+    base = sh(["git", "-C", repo, "merge-base", tip, d["headRefOid"]])[1]
+    if not base:
+        die("PRの分岐点が見つかりません")
+    return base
+
+
 def cmd_review_start(a):
     plan, s, x = review_ctx(a.id, a.step, need_target=False)
     cloud, d = x.get("cloud"), review_dir(a.id, a.step)
@@ -545,18 +767,11 @@ def cmd_review_start(a):
     repos = {common_dir(Path(r).expanduser()): os.path.realpath(os.path.expanduser(r)) for r in plan["repos"]}
     t = {}
     if a.pr:
-        repo = cloud["repo"] if cloud else next((r for r in repos.values() if slug(sh(["git", "-C", r, "remote", "get-url", "origin"])[1]) == slug(a.pr)), None)
+        repo = cloud["repo"] if cloud else pr_repo(plan, a.pr)
         if not repo:
             die("計画の repos にないリポジトリのPRです")
         i = pr_info(repo, a.pr, cloud["run"] if cloud else None)
-        n = re.search(r"/pull/(\d+)", a.pr).group(1)
-        code, _, err = sh(["git", "-C", repo, "fetch", "--quiet", "origin", i["baseRefName"], f"refs/pull/{n}/head"], timeout=300)
-        base = sh(["git", "-C", repo, "ls-remote", "origin", f"refs/heads/{i['baseRefName']}"])[1].split("\t")[0]
-        if code or not base:
-            die(f"PRを取得できません: {err}")
-        base = sh(["git", "-C", repo, "merge-base", base, i["headRefOid"]])[1]  # マージ先が進んだだけなら、結果は有効なまま
-        if not base:
-            die("PRの分岐点が見つかりません")
+        base = pr_base(repo, a.pr, i)
         t = {"pr": a.pr, "repo": repo, "sha": i["headRefOid"], "base": base, "ref": i["baseRefName"]}
     elif a.repo:
         repo = os.path.realpath(os.path.expanduser(a.repo))
@@ -579,6 +794,8 @@ def cmd_review_start(a):
     old = x.get("target")
     if (not old or old["sha"] != t["sha"]) and x["rounds"] >= 4:
         die("修正が3回で収まっていません。stop で停止し、責任者に聞いてください")
+    if plan.get("contract"):
+        F().check_paths(plan, F().extras(a.id, plan, state(a.id)[1]), a.step, t)
     clean(d, old)
     d.mkdir(parents=True)
     if t.get("file"):
@@ -714,6 +931,8 @@ def cloud_prompt(mid, plan, s, run):
     lines = [f"ミッション「{plan['title']}」の作業 {s['id']}「{s['title']}」だけを担当してください。", "", f"目的: {plan['goal']}", f"やること: {s['detail']}", f"完了条件: {s['evidence']}", "", "やらないこと:"]
     lines += [f"- {x}" for x in plan["non_goals"]] + ["- 計画、設計、範囲の変更", "- マージ、本番や共有環境の操作", "- この作業以外の修正", "", "止まって聞くこと:"]
     lines += [f"- {x}" for x in plan["stop_rules"]["stop"]]
+    if plan.get("rules"):
+        lines += ["", "判断の規則:"] + [f"- {r['text']}" for r in plan["rules"]] + ["- 範囲外の修正は独立したコミットに分け、報告に書く"]
     lines += ["", "進め方:", "- リポジトリの CLAUDE.md とスキルに従う"]
     if pr:
         lines += ["- 変更は作業ブランチにpushし、PRを作る。PRの本文に次の1行を必ず入れる", f"  mission-run: {run}", "- 必要なテストとレビュー対応まで終えてから status を review にする"]
@@ -741,9 +960,11 @@ def dispatch(a):
         die("計画で run が cloud の作業だけを起動できます")
     if closed or stop or not approved(a.id):
         die("未承認、停止中、または終了したミッションです")
-    if st[a.step].get("cloud") or st[a.step]["status"] == "done":
+    F().guard(a.id)
+    not_blocked(st, a.step)
+    if st[a.step].get("cloud") or st[a.step]["status"] in ("done", "pr"):
         die("起動済みか完了済みです。やり直すときは、先に step を todo に戻してください")
-    left = [d for d in s.get("deps", []) if st[d]["status"] != "done"]
+    left = unmet(plan, st, s)
     if left:
         die(f"先に終える作業があります: {', '.join(left)}")
     if not page_url(a.id):
@@ -789,6 +1010,7 @@ def cmd_tell(a):
         die("クラウドで動いている作業ではありません")
     if stop:
         die("停止中です。責任者の判断を待ってください")
+    not_blocked(st, a.step)
     ok, msg = send(a.id, a.step, c, a.text, a.again)
     if not ok:
         die(f"送れませんでした: {msg}")
@@ -798,16 +1020,10 @@ def cmd_tell(a):
 
 def cmd_collect(a):
     """読み取った reports を、起動した実行と突き合わせる。記録は変えない。"""
-    raw = Path(a.file).read_text(encoding="utf-8")
-    try:
-        docs = json.loads(raw)
-    except ValueError:
-        docs = [json.loads(x) for x in raw.splitlines() if x.strip().startswith("{")]
-    docs = docs.get("docs", [docs]) if isinstance(docs, dict) else docs
-    by = {d["id"]: d["data"] for d in docs if isinstance(d, dict) and isinstance(d.get("data"), dict) and "id" in d}
+    by = read_docs(a.file)
     out = []
     for k, x in state(a.id)[1].items():
-        if not x.get("cloud") or x["status"] == "done":
+        if not x.get("cloud") or x["status"] in ("done", "pr"):
             continue
         d, item = by.get(k), {"step": k, "session": x["cloud"]["url"]}
         if not d:
@@ -826,7 +1042,9 @@ def view(mid):
     plan, st, stop, closed = state(mid)
     log = []
     for e in events(mid):
-        t = {"log": e.get("text"), "resume": f"再開：{e.get('text')}", "close": e.get("text"), "stop": f"停止：{e.get('fact')}", "dispatch": f"クラウドで開始：作業 {e.get('step')}", "focus": f"観点を追加：作業 {e.get('step')} {e.get('review')}「{e.get('text')}」",
+        t = {"log": e.get("text"), "resume": f"再開：{e.get('text')}", "close": e.get("text"), "stop": f"停止：{e.get('fact')}", "dispatch": f"クラウドで開始：作業 {e.get('step')}", "decision": f"判断 {e.get('id')}：{e.get('fact')} → {e.get('chosen')}", "confirm": f"責任者が了承：{'、'.join(e.get('ids', []))}", "overturn": f"判断 {e.get('id')} を差し戻し：{e.get('text')}",
+             "feedback": f"指摘 {e.get('id')}（作業 {e.get('step')}）：{str(e.get('body'))[:120]}", "merged": f"マージを確認：作業 {e.get('step')}", "plan": f"計画を第{e.get('version')}版に変更：{e.get('reason')}", "recheck": f"再検証：作業 {e.get('step')}。{e.get('evidence')}",
+             "focus": f"観点を追加：作業 {e.get('step')} {e.get('review')}「{e.get('text')}」",
              "review": f"レビュー（{e.get('by')}）：作業 {e.get('step')} は{'通過' if e.get('ok') else '指摘あり'}"}.get(e["type"])
         if e["type"] == "step" and e["status"] == "done":
             t = f"完了：{next((s['title'] for s in plan['steps'] if s['id'] == e['step']), e['step'])}。{e.get('evidence', '')}"
@@ -835,7 +1053,12 @@ def view(mid):
     steps = {k: {**{f: v[f] for f in ("status", "evidence")}, **({"run": v["cloud"]["run"], "url": v["cloud"]["url"]} if v.get("cloud") else {}),
                  "reviews": [{"id": q["id"], "status": q["status"], "focus": q["focus"], "added": q["added"], "results": [[y["verdict"], y["note"][:200]] for y in q["result"]["results"]] if q["result"] else [],
                               "other": [[y["blocking"], y["note"][:200]] for y in q["result"]["other"]] if q["result"] else []} for q in v["reviews"]]} for k, v in st.items()}
-    return {"fp": fingerprint(mid), "rev": len(events(mid)), "state": steps, "stop": stop, "closed": closed, "approved": approved(mid), "log": log[-100:]}
+    more = F().view(mid, plan, st) if plan.get("contract") else {}
+    held = [x["stopped"] for x in st.values() if x.get("stopped")]
+    for k, x in st.items():
+        if x.get("blocked"):
+            steps[k]["blocked"] = x["blocked"]
+    return {**more, "plan": plan, "stops": held, "fp": fingerprint(mid), "rev": len(events(mid)), "state": steps, "stop": stop, "closed": closed, "approved": approved(mid), "log": log[-100:]}
 
 
 def cmd_sync(a):
@@ -845,7 +1068,7 @@ def cmd_sync(a):
 
 def cmd_render(a):
     plan = load(a.id)
-    data = {"plan": plan, **view(a.id)}
+    data = view(a.id)
     tpl = (Path(__file__).resolve().parent.parent / "assets" / "template.html").read_text(encoding="utf-8")
     design = mdir(a.id) / "design.html"
     esc = lambda x: str(x).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
@@ -882,6 +1105,54 @@ def deny(reason):
     sys.exit(0)
 
 
+def refs(v):
+    """push の指定1つに含まれるブランチ。None は、まとめて送る指定。"""
+    v = v.lstrip("+")
+    return [None] if v == ":" or "*" in v else [re.sub(r"^refs/heads/", "", y) for y in v.split(":") if y]
+
+
+def configured(d):
+    get = lambda *c: sh(["git", "-C", d, "config", *c])[1]
+    out = [n for line in get("--get-regexp", r"^remote\..*\.push$").splitlines() for n in refs(line.split(" ", 1)[-1])]
+    if get("push.default") == "matching" or any(x.endswith(" true") for x in get("--type=bool", "--get-regexp", r"^remote\..*\.mirror$").splitlines()):
+        out.append(None)
+    return out
+
+
+def pushed(cmd, inp):
+    """コマンドに書かれた、送り先と送り元のブランチ。None は、全部のブランチを送る指定。"""
+    names = [str(inp[k]).split(":")[-1] for k in ("head", "branch") if inp.get(k)]
+    lex = shlex.shlex(cmd.replace("\n", " ; "), posix=True, punctuation_chars=True)
+    lex.whitespace_split, lex.commenters = True, ""
+    part = []
+    for w in [*lex, ";"]:
+        if not set(w) <= set("();<>|&"):
+            part.append(w)
+            continue
+        if "push" in part and "git" in part[:part.index("push")]:
+            skip, rest = False, []
+            for v in part[part.index("push") + 1:]:
+                if skip:
+                    skip = False
+                elif v in ("--all", "--mirror", "--branches"):
+                    names.append(None)
+                elif v in ("-o", "--push-option", "--receive-pack", "--exec", "--repo"):
+                    skip = True
+                elif not v.startswith("-"):
+                    rest.append(v)
+            names += [n for v in rest[1:] for n in refs(v)]
+            if len(rest) < 2:
+                names.append("")  # 送り先の指定なし。git の設定に従う
+        if part[:1] == ["gh"]:
+            for n, v in enumerate(part):
+                if v in ("--head", "-H") and n + 1 < len(part):
+                    names.append(part[n + 1].split(":")[-1])
+                elif v.startswith("--head="):
+                    names.append(v[7:].split(":")[-1])
+        part = []
+    return [n for n in names if n not in ("HEAD", "@")]
+
+
 def hook():
     ev = json.load(sys.stdin)
     tool, inp, cwd = ev.get("tool_name", ""), ev.get("tool_input") or {}, ev.get("cwd") or os.getcwd()
@@ -889,11 +1160,11 @@ def hook():
     target = inp.get("file_path") or inp.get("notebook_path") or ""
     if target:
         t = Path(os.path.realpath(os.path.join(cwd, os.path.expanduser(target))))
-        if t.name in ("approval.json", "events.jsonl", "page.json") and Path(os.path.realpath(HOME)) in t.parents:
+        if t.name in ("approval.json", "events.jsonl", "events.corrupt", "page.json") and Path(os.path.realpath(HOME)) in t.parents:
             deny("承認と進捗の記録は直接編集できません。mission.py を使ってください")
     if re.search(r"approval\.json", cmd) and re.search(r">|\b(tee|cp|mv|rm|sed|python3?|node|perl)\b", cmd):
         deny("承認の記録は人だけが変更できます")
-    if re.search(r"mission\.py[\"']?\s+(approve|resume|close|review-human)\b", cmd):
+    if re.search(r"mission\.py[\"']?\s+[\"']?(approve|resume|close|review-human|confirm)\b", cmd):
         deny("この操作は責任者が別のターミナルで行います。コマンドを伝えて待ってください")
     if not (PUSH.search(cmd) or CLOUD.search(cmd) or MCP_WRITE.search(tool)):
         return
@@ -901,7 +1172,7 @@ def hook():
     here = {c for c in (common_dir(d, strict=True) for d in dirs) if c}
     for p in sorted(HOME.glob("*/plan.json")):
         mid = p.parent.name
-        plan, _, stop, closed = state(mid)
+        plan, st, stop, closed = state(mid)
         if closed or not here & {common_dir(Path(r).expanduser()) for r in plan["repos"]}:
             continue
         if stop:
@@ -912,6 +1183,22 @@ def hook():
             deny("ミッション中のクラウド起動は mission.py dispatch を使ってください。承認と報告先を確認してから起動します")
         if plan.get("merge", "human") == "human" and (MERGE.search(cmd) or tool.endswith("merge_pull_request")):
             deny("このミッションでは、マージは責任者が行います")
+        if plan.get("contract") and (MERGE.search(cmd) or tool.endswith("merge_pull_request")):
+            deny("マージは mission.py merge を使ってください。レビュー、CI、未確認の判断を確かめてから行います")
+        blocked = {k for k, x in st.items() if x.get("blocked")}
+        if blocked:
+            lanes = F().extras(mid, plan, st)["lanes"]
+            names = pushed(cmd, inp)
+            if "" in names:
+                names += [n for d in dirs for n in configured(d)]
+            if None in names:
+                deny("停止中の作業があります。すべてのブランチをまとめて送らず、1つずつ指定してください")
+            for b in [n for n in names if n] + [sh(["git", "-C", d, "rev-parse", "--abbrev-ref", "HEAD"])[1] for d in dirs if common_dir(d)]:
+                own = [k for k, x in lanes.items() if b and x.get("branch") == b]
+                if any(k in blocked for k in own):
+                    deny(f"作業 {own[0]} は停止中です。責任者の判断を待ってください")
+                if b and not own:
+                    deny("停止中の作業があり、このブランチがどの作業か分かりません。mission.py lane で登録してください")
 
 
 def main():
@@ -933,7 +1220,7 @@ def main():
             q.add_argument(o, **kw)
     add("check", cmd_check)
     add("approve", cmd_approve, ("--gate", {}), ("--note", {}))
-    add("step", cmd_step, ("step", {}), ("status", {"choices": ["todo", "doing", "done"]}), ("--evidence", {}), ("--pr", {}))
+    add("step", cmd_step, ("step", {}), ("status", {"choices": ["todo", "doing", "pr", "done"]}), ("--evidence", {}), ("--pr", {}))
     add("page", cmd_page, ("--url", {}))
     add("dispatch", cmd_dispatch, ("step", {}), ("--repo", {"required": True}), ("--session", {}), ("--retry", {"action": "store_true"}))
     add("tell", cmd_tell, ("step", {}), ("text", {}), ("--again", {"action": "store_true"}))
@@ -945,12 +1232,16 @@ def main():
     add("review-record", cmd_review_record, ("step", {}), ("review", {}), ("--file", {"required": True}))
     add("review-human", cmd_review_human, ("step", {}), ("review", {}))
     add("log", cmd_log, ("text", {}))
-    add("stop", cmd_stop, ("--step", {"required": True}), ("--fact", {"required": True}), ("--impact", {"required": True}), ("--option", {"action": "append", "required": True}), ("--recommend", {"required": True}))
-    add("resume", cmd_resume, ("--decision", {"required": True}))
+    add("stop", cmd_stop, ("--step", {"required": True}), ("--fact", {"required": True}), ("--impact", {"required": True}), ("--option", {"action": "append", "required": True}), ("--recommend", {"required": True}), ("--whole", {}), ("--path", {"action": "append"}))
+    add("resume", cmd_resume, ("--decision", {"required": True}), ("--stop", {}))
+    F().commands(add)
     add("close", cmd_close)
     add("status", cmd_status)
     add("render", cmd_render, ("--out", {}))
     a = p.parse_args()
+    blank = [k for k, v in vars(a).items() if isinstance(v, str) and not v.strip()]
+    if blank:
+        die(f"{'、'.join(blank)} が空です")
     a.fn(a)
 
 

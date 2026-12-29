@@ -27,7 +27,7 @@ p{max-width:44em;margin-block:0 14px}section>p,header>p{margin-inline:auto;max-w
 .node.hum{background:var(--bg);border:1px dashed var(--ink)}
 .node.gate{background:var(--y);color:#101418;border-color:var(--y);font-weight:700}.node.gate small{color:#101418;font-weight:400}
 .node.done{background:var(--ink);color:var(--bg);border-color:var(--ink)}.node.done small{color:var(--bg)}
-.node.doing{outline:3px solid var(--ink)}.node.stop{outline:3px solid var(--red)}
+.node.pr{border:3px double var(--ink);background:var(--bg)}.node.doing{outline:3px solid var(--ink)}.node.stop{outline:3px solid var(--red)}
 .node:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 @media(max-width:600px){.row.w3{grid-template-columns:minmax(0,1fr)}.now b{font-size:16px}}
 </style>
@@ -37,11 +37,11 @@ p{max-width:44em;margin-block:0 14px}section>p,header>p{margin-inline:auto;max-w
 <div class="now"><div><span class="sub">現在地</span><b id="cur"></b></div><div><span class="sub">完了したAI作業</span><b id="cnt"></b></div><div><span class="sub">期限</span><b>__DEADLINE__</b></div></div>
 <div class="map" id="map"></div>
 <p class="sub" id="live" role="status" style="margin-top:20px"></p>
-<p class="sub">点線は人の作業、黄色は確認、塗りつぶしは完了、太枠は進行中。押すと詳細へ移動します。</p>
+<p class="sub">点線は人の作業、黄色は確認、塗りつぶしは完了、太枠は進行中<span id="lgpr" hidden>、二重線はPR確認中</span>。押すと詳細へ移動します。</p>
 </header>
 
 <style>#stop{background:var(--red);color:var(--bg)}#stop li{margin-bottom:6px}#stop h3{margin-top:14px}</style>
-<section id="stop" hidden><h2>停止中：判断が必要です</h2><div id="stopb"></div></section>
+<section id="stop" hidden><h2 id="stoph">停止中：判断が必要です</h2><div id="stopb"></div></section>
 
 <style>#ask{background:var(--y);color:#101418}
 fieldset{border:0;border-top:1px solid #101418;margin:0 auto;padding:16px 0}legend{font-weight:700;font-size:17px;padding:0;float:left;width:100%}legend+*{clear:both}
@@ -55,12 +55,21 @@ button{font:inherit;font-weight:700;min-height:46px;padding:8px 18px;border:1px 
 <form id="f"></form>
 </section>
 
+<style>#dec{background:var(--y);color:#101418}#dec article{border-top:1px solid #101418;padding:16px 0}#dec p{margin:4px 0}#dec .g{font-size:14px}#dec button:disabled{opacity:.5}#dec details{margin-top:14px}#dec summary{min-height:44px;cursor:pointer;font-weight:700;align-content:center}</style>
+<section id="dec" hidden><h2 id="dech"></h2><p>AIが暫定で決めて先に進んだことです。マージの前に確かめてください。「覆す」はすぐ作業に戻ります。了承は、最後にターミナルの confirm でまとめて確定します。</p><div id="decb"></div><details id="decd" hidden><summary>確認が済んだ判断と記録</summary><div id="decl"></div></details></section>
+
 <style>#rep article{border-top:1px solid var(--line);padding:16px 0}#rep article p{margin:4px 0}#rep .s{font-weight:700;font-size:14px}#rep a{display:inline-block;padding:10px 14px 10px 0}#rep textarea{background:var(--bg);color:var(--ink);border-color:var(--ink)}#rep button{background:var(--ink);color:var(--bg);border-color:var(--ink)}#rep button:disabled{opacity:.5}</style>
 <section id="rep" hidden><h2>クラウドからの報告</h2><p class="sub">AIの自己申告です。PRとCIを確認すると、上の図が「完了」に変わります。</p><div id="repb"></div></section>
-<style>#rev article{border-top:1px solid var(--line);padding:16px 0}#rev p{margin:4px 0}#rev .s{font-weight:700;font-size:14px}#rev ol,#rev ul{margin:8px 0;padding-left:1.5em}#rev li{margin-bottom:6px}#rev textarea{background:var(--bg);color:var(--ink);border-color:var(--ink)}#rev button{background:var(--ink);color:var(--bg);border-color:var(--ink)}#rev button:disabled{opacity:.5}</style>
-<section id="rev" hidden><h2>レビュー</h2><p>すべてのレビューが同じ変更に対して通るまで、作業は完了になりません。CLAUDE.mdなどの既存のルールは、観点に書かなくても毎回確認します。</p><div id="revb"></div><div id="reve" hidden><div class="act"><button type="button" id="revs">観点の修正を送る</button></div><p id="revm" role="status"></p></div></section>
 <!--RESULTS-->
 <!--DESIGN-->
+<section id="chg" hidden><h2>計画と設計の変更</h2><p id="chgn" role="status"></p><div id="chgb"></div></section>
+<style>#chg article,#fb article{border-top:1px solid var(--line);padding:14px 0}#chg p,#fb p{margin:4px 0}#chg ul{margin:6px 0;padding-left:1.3em;font-size:15px}#chg .new{background:var(--y);color:#101418;padding:0 8px;font-size:14px}del{color:var(--sub)}ins{text-decoration:none;font-weight:700}
+#fb textarea,#fb select{background:var(--bg);color:var(--ink);border:1px solid var(--ink)}#fb select{font:inherit;font-size:16px;min-height:46px;padding:8px;border-radius:4px;max-width:100%}#fb button{background:var(--ink);color:var(--bg);border-color:var(--ink)}#fb button:disabled{opacity:.5}#fb .s{font-weight:700;font-size:14px}#fb .b{white-space:pre-wrap;overflow-wrap:anywhere}#fb label{display:block;margin-top:10px}</style>
+<section id="fb" hidden><h2>指摘と意見</h2><p>PRのコメント、CIの失敗、ここで書いた意見を、同じ作業の会話に戻して対応します。</p><div id="fbb"></div>
+<label for="fbs">どの作業への意見ですか</label><select id="fbs"></select><label for="fbt">意見</label><textarea id="fbt"></textarea><div class="act"><button type="button" id="fbx">意見を送る</button></div><p id="fbm" role="status"></p></section>
+
+<style>#rev article{border-top:1px solid var(--line);padding:16px 0}#rev p{margin:4px 0}#rev .s{font-weight:700;font-size:14px}#rev ol,#rev ul{margin:8px 0;padding-left:1.5em}#rev li{margin-bottom:6px}#rev textarea{background:var(--bg);color:var(--ink);border-color:var(--ink)}#rev button{background:var(--ink);color:var(--bg);border-color:var(--ink)}#rev button:disabled{opacity:.5}#rev summary{min-height:44px;cursor:pointer;align-content:center}</style>
+<section id="rev" hidden><h2>レビュー</h2><p>すべてのレビューが同じ変更に対して通るまで、作業は完了になりません。CLAUDE.mdなどの既存のルールは、観点に書かなくても毎回確認します。</p><div id="revb"></div><div id="reve" hidden><div class="act"><button type="button" id="revs">観点の修正を送る</button></div><p id="revm" role="status"></p></div></section>
 
 <style>.st{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.5fr) minmax(0,1.4fr) 5.5em;gap:6px 22px;padding:16px 0;border-top:1px solid var(--line)}.st p{margin:0;font-size:15px}.st .g{font-size:14px;color:var(--sub)}
 .st.gate{background:var(--y);color:#101418;padding-inline:14px;border:0;margin-block:6px}.st.gate .g{color:#101418}.st .s{font-weight:700;font-size:14px}
@@ -69,10 +78,12 @@ button{font:inherit;font-weight:700;min-height:46px;padding:8px 18px;border:1px 
 
 <style>.lv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}.lv>div{padding:18px;border:1px solid var(--line)}.lv>div:last-child{background:var(--ink);color:var(--bg)}.lv ul{padding-left:1.2em;margin:8px 0 0;font-size:15px}.lv li{margin-bottom:6px}
 .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:20px;font-size:15px}.flow span{border:1px solid var(--line);padding:8px 12px;border-radius:4px}.flow span.yel{border-color:var(--y)}@media(max-width:760px){.lv{grid-template-columns:minmax(0,1fr)}}</style>
-<section><h2>想定外が出たら、全体を止めて聞く</h2>
+<section id="con" hidden><h2>契約（責任者が承認した範囲）</h2><div class="lv" id="conb"></div><p class="sub" id="conr" style="margin-top:14px"></p></section>
+<section><h2 id="ruleh">想定外が出たら、全体を止めて聞く</h2>
 <div class="lv" id="rules"></div>
-<div class="flow"><span>発見</span>→<span>全作業を停止</span>→<span>このページに「停止」と、事実・影響・選択肢・推奨を記載</span>→<span class="yel">責任者が判断</span>→<span>計画を更新して再開</span></div>
-<p class="sub" style="margin-top:14px">合意後に設計や範囲が変わるときは計画の版を上げ、もう一度合意を取ります。進捗の更新だけなら版は上げません。</p></section>
+<div class="flow" id="rulec" hidden><span>発見</span>→<span>取り消せる：暫定案で進め、判断カードを出す</span>／<span>取り消せない、契約が変わる：その作業と依存先だけを停止</span>→<span class="yel">責任者が判断</span></div>
+<div class="flow" id="rulef"><span>発見</span>→<span>全作業を停止</span>→<span>このページに「停止」と、事実・影響・選択肢・推奨を記載</span>→<span class="yel">責任者が判断</span>→<span>計画を更新して再開</span></div>
+<p class="sub" id="rulep" style="margin-top:14px">合意後に設計や範囲が変わるときは計画の版を上げ、もう一度合意を取ります。進捗の更新だけなら版は上げません。</p></section>
 
 <style>.log{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:7em minmax(0,1fr);gap:12px;font-size:15px}</style>
 <section style="background:var(--soft)"><h2>記録</h2><p class="sub" id="ver"></p><div id="log"></div>
@@ -81,47 +92,81 @@ button{font:inherit;font-weight:700;min-height:46px;padding:8px 18px;border:1px 
 <script id="data" type="application/json">__DATA__</script>
 <script>
 {
-const D=JSON.parse(document.getElementById("data").textContent),P=D.plan,$=i=>document.getElementById(i);
+const D=JSON.parse(document.getElementById("data").textContent),$=i=>document.getElementById(i);
 const E=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const S={todo:"未着手",doing:"進行中",wait:"確認待ち",stop:"停止中",done:"完了"},RS={working:"作業中",question:"質問あり",review:"完了の報告（未確認）"};
-const W=s=>s.who==="gate"?"責任者の確認":s.run==="cloud"?"AI（クラウド）":s.who;
-let V=D,R={},A={},db=null;
+const S={todo:"未着手",doing:"進行中",wait:"確認待ち",stop:"停止中",pr:"PR確認中",done:"完了"},RS={working:"作業中",question:"質問あり",review:"完了の報告（未確認）"};
+const W=s=>s.who==="gate"?"責任者の確認":s.run==="cloud"?"AI（クラウド）":s.run==="session"?"AI（専用の会話）":s.who;
+let V=D,P=D.plan,R={},A={},db=null;
+const C=!!P.contract;
 const BY={claude:"Claude",codex:"Codex"},RV={todo:"未実施",ok:"通過",issue:"指摘あり"},FV={ok:"問題なし",issue:"指摘",unknown:"未確認"};
 const revs=s=>(s.reviews||[]).map((v,i)=>({by:v.by,who:v.who,id:"r"+(i+1),focus:v.focus,status:"todo",added:0,results:[],other:[],...(V.state[s.id].reviews||[]).find(x=>x.id==="r"+(i+1))}));
 const rep=s=>{const r=R[s.id];return r&&V.state[s.id].run&&r.run===V.state[s.id].run&&V.state[s.id].status!=="done"?r:null};
 const paint=()=>{
- const T=P.steps.map(s=>({...s,proof:s.evidence,...V.state[s.id],run:s.run,plan:s})),rows=[];T.forEach(s=>(rows[s.row]??=[]).push(s));
- $("map").innerHTML=rows.filter(Boolean).map(r=>`<div class="row w${r.length}" style="--n:${r.length}">${r.map(s=>{const p=rep(s);return `<a class="node ${s.who==="gate"?"gate":s.who==="人"?"hum":""} ${E(s.status)}" href="#s-${E(s.id)}">${E(s.title)}<small>${W(s)}・${p?RS[p.status]||S[s.status]:S[s.status]}${s.plan.reviews?.length&&s.status!=="done"?`・レビュー ${revs(s.plan).filter(v=>v.status==="ok").length}/${s.plan.reviews.length}`:""}</small></a>`}).join("")}</div>`).join("");
- $("steps").innerHTML=T.map(s=>`<div class="st ${s.who==="gate"?"gate":""}" id="s-${E(s.id)}"><div><h3>${E(s.title)}</h3><span class="g">${W(s)}</span></div><p>${E(s.detail)}</p><p><span class="g">${s.status==="done"?"確認した証拠：":"完了の証拠："}</span>${E(s.status==="done"?s.evidence:s.proof)}</p><span class="s">${S[s.status]}</span></div>`).join("");
- const at=["stop","wait","doing","todo"].map(k=>T.find(s=>s.status===k)).find(Boolean);
+ const T=P.steps.map(s=>({...s,proof:s.evidence,...V.state[s.id],run:s.run,plan:s,held:!!V.state[s.id].blocked&&V.state[s.id].status!=="stop"})),rows=[];T.forEach(s=>(rows[s.row]??=[]).push(s));
+ $("map").innerHTML=rows.filter(Boolean).map(r=>`<div class="row w${r.length}" style="--n:${r.length}">${r.map(s=>{const p=rep(s);return `<a class="node ${s.who==="gate"?"gate":s.who==="人"?"hum":""} ${E(s.status)}" href="#s-${E(s.id)}">${E(s.title)}<small>${W(s)}・${p?RS[p.status]||S[s.status]:S[s.status]}${s.plan.reviews?.length&&(s.status!=="done"||revs(s.plan).some(v=>v.status!=="ok"))?`・レビュー ${revs(s.plan).filter(v=>v.status==="ok").length}/${s.plan.reviews.length}`:""}${s.held?"・停止の影響で待機":""}${V.recheck?.[s.id]?"・再検証が必要":""}</small></a>`}).join("")}</div>`).join("");
+ $("steps").innerHTML=T.map(s=>`<div class="st ${s.who==="gate"?"gate":""}" id="s-${E(s.id)}"><div><h3>${E(s.title)}</h3><span class="g">${W(s)}</span></div><p>${E(s.detail)}</p><p><span class="g">${s.status==="done"?"確認した証拠：":"完了の証拠："}</span>${E(s.status==="done"?s.evidence:s.proof)}</p><span class="s">${S[s.status]}${C?`<br><a href="#fb" data-fb="${E(s.id)}">意見を書く</a>`:""}${/^https:\/\/github\.com\//.test(V.prs?.[s.id])?`<br><a href="${E(V.prs[s.id])}">PRを開く</a>`:""}</span></div>`).join("");
+ const at=["stop","wait","doing","pr","todo"].map(k=>T.find(s=>s.status===k)).find(Boolean);
  $("cur").textContent=V.closed?"終了":at?`${at.title}（${S[at.status]}）`:"すべて完了";
  const ai=T.filter(s=>s.who==="AI");$("cnt").textContent=`${ai.filter(s=>s.status==="done").length} / ${ai.length}`;
- $("stop").hidden=!V.stop;
- if(V.stop)$("stopb").innerHTML=`<h3>分かったこと</h3><p>${E(V.stop.fact)}</p><h3>影響</h3><p>${E(V.stop.impact)}</p><h3>選択肢</h3><ul>${V.stop.options.map(o=>`<li>${E(o)}</li>`).join("")}</ul><h3>推奨</h3><p>${E(V.stop.recommend)}</p><p>チャットで回答してください。再開はターミナルで行います。</p>`;
- $("ver").textContent=`計画 第${P.version??1}版（${V.approved?"承認済み":"承認前"}）`;
+ const ST=[V.stop,...(V.stops||[])].filter(Boolean);$("stop").hidden=!ST.length;$("stoph").textContent=V.stop||!C?"停止中：判断が必要です":"一部の作業が停止中：判断が必要です";
+ $("stopb").innerHTML=ST.map(x=>`${C?`<h3>${E(P.steps.find(s=>s.id===x.step)?.title||x.step)}${x.id?`（${E(x.id)}）`:""}</h3>`:""}<h3>分かったこと</h3><p>${E(x.fact)}</p><h3>影響</h3><p>${E(x.impact)}</p><h3>選択肢</h3><ul>${x.options.map(o=>`<li>${E(o)}</li>`).join("")}</ul><h3>推奨</h3><p>${E(x.recommend)}</p>`).join("<hr>")+(ST.length?"<p>チャットで回答してください。再開はターミナルで行います。</p>":"");
+ $("ver").textContent=C?`契約：${V.approved?"承認済み":"承認前"}、計画：第${P.version??1}版`:`計画 第${P.version??1}版（${V.approved?"承認済み":"承認前"}）`;
  $("log").innerHTML=V.log.map(l=>`<div class="log"><b>${E(l[0])}</b><span>${E(l[1])}</span></div>`).join("");
  $("ask").hidden=V.approved||!(P.questions||[]).length;
- reports();review();
+ reports();review();if(C)extra();
+ if(!D.approved&&(V.fp!==D.fp||(V.plan?.version??1)!==(D.plan.version??1)))for(const[b,m]of[["revs","revm"],["send","msg"]])if($(b)){$(b).disabled=true;if($(m))$(m).textContent="計画が更新されました。ページを読み込み直してから回答してください。"}
 };
+const post=async(m,b,id,data,done)=>{if(!db)return msg(m,"送れません。チャットで伝えてください。");b.disabled=true;
+ try{await db.doc("answers/"+id).set({...data,fp:V.fp,at:new Date().toISOString()});msg(m,done);b.disabled=false;return true}catch{msg(m,"送れませんでした。チャットで伝えてください。")}b.disabled=false};
+const name=k=>P.steps.find(s=>s.id===k)?.title||k;
+const store={get:()=>{try{return localStorage.getItem("mission-seen-"+P.id)||""}catch{return""}},set:x=>{try{localStorage.setItem("mission-seen-"+P.id,x)}catch{}}};
+const seen=store.get();
+const extra=()=>{
+ const L=V.decisions||[],open=L.filter(d=>d.open),rest=L.filter(d=>!d.open);
+ $("dec").hidden=!L.length;$("dech").textContent=open.length?`確認してほしい判断が${open.length}件あります`:"未確認の判断はありません";
+ for(const c of [...$("decb").children])if(!open.some(d=>"d-"+d.id===c.id))c.remove();
+ for(const d of open){let c=$("d-"+d.id);
+  if(!c){c=document.createElement("article");c.id="d-"+d.id;c.innerHTML=`<h3></h3><p class="f"></p><p class="c"></p><p class="w"></p><p class="g"></p><label for="t-${E(d.id)}">覆すなら、どうしてほしいか</label><textarea id="t-${E(d.id)}"></textarea><div class="act"><button type="button">了承と伝える</button><button type="button" class="l">覆す</button></div><p class="m" role="status"></p>`;$("decb").append(c);
+   const t=c.querySelector("textarea"),m=c.querySelector(".m"),[y,n]=c.querySelectorAll("button");
+   y.onclick=()=>post(m,y,"ok-"+d.id,{kind:"ok",item:d.id},"伝えました。最後にターミナルの confirm で確定します。");
+   n.onclick=()=>t.value.trim()?post(m,n,"overturn-"+d.id+"-"+Date.now(),{kind:"overturn",item:d.id,text:t.value.trim()},"送りました。次に確認したとき、作業に戻します。"):msg(m,"どうしてほしいかを書いてください。")}
+  c.children[0].textContent=`${name(d.step)}（${d.id}）`;c.children[1].textContent=d.fact;c.children[2].innerHTML=`<b>採った案：</b>${E(d.chosen)}`;c.children[3].innerHTML=`<b>理由：</b>${E(d.why)}`;
+  c.children[4].textContent=[`ほかの案：${(d.options||[]).filter(o=>o!==d.chosen).join("／")||"なし"}`,`覆すとき：${d.undo}`,d.outside&&`範囲外の修正 ${d.lines}行`,d.commits.length&&`コミット ${d.commits.join("、")}`].filter(Boolean).join("　")}
+ $("decd").hidden=!rest.length;$("decl").innerHTML=rest.map(d=>`<p><b>${E(d.status)}</b> ${E(name(d.step))}：${E(d.fact)} → ${E(d.chosen)}</p>`).join("");
+ const H=[...(V.plans||[])].reverse().filter(p=>p.changes.length||p.redesign);$("chg").hidden=!H.length;
+ const fresh=H.filter(p=>seen&&p.at>seen).length;$("chgn").textContent=(seen?fresh?`前に見たときから${fresh}件変わりました。`:"前に見たときから変わっていません。":"")+(V.design!==D.design?"設計図が更新されています。図の反映を待っています。":"");
+ $("chgb").innerHTML=H.map(p=>`<article><h3>第${E(p.version)}版 ${seen&&p.at>seen?'<span class="new">新しい変更</span>':""}</h3><p>${E(p.reason)}</p><ul>${p.redesign?"<li>設計図を変更</li>":""}${p.changes.map(c=>`<li>${E(c.kind)}：${E(c.title)}${(c.diff||[]).map(([f,a,b])=>`<br>${E(f)}：<del>${E(a||"なし")}</del> → <ins>${E(b||"なし")}</ins>`).join("")}</li>`).join("")}</ul></article>`).join("");
+ const F=V.feedback||[],W2=[...F].sort((a,b)=>b.open-a.open);$("fb").hidden=!V.approved;
+ $("fbb").innerHTML=W2.map(f=>`<article><h3>${E(name(f.step))}（${E(f.id)}）</h3><p class="s">${E(f.status)}・${E(f.author)}</p><p class="b">${E(f.body)}</p>${f.answer?`<p>処置：${E(f.answer)}</p>`:""}${/^https:\/\//.test(f.url)?`<p><a href="${E(f.url)}">元の指摘を開く</a></p>`:""}</article>`).join("");
+ const o=P.steps.filter(s=>s.who==="AI").map(s=>[s.id,s.title]),k=JSON.stringify(o),q=$("fbs");
+ if(q.dataset.k!==k){const v=q.value;q.replaceChildren(...o.map(([a,b])=>new Option(b,a)));q.dataset.k=k;if(o.some(x=>x[0]===v))q.value=v}
+ $("con").hidden=false;$("conb").innerHTML=[["ミッションの完了条件",P.done_when],["やらないこと",P.non_goals],["判断の規則",(P.rules||[]).map(x=>x.text)]].map(([t,l])=>`<div><h3>${t}</h3><ul>${l.map(x=>`<li>${E(x)}</li>`).join("")}</ul></div>`).join("");
+ $("conr").textContent=[`範囲外の修正：${V.budget.used} / ${V.budget.lines}行`,`マージ：${P.merge==="ai"?"AI（条件がそろったとき）":"責任者"}`,(P.protected||[]).length&&`守る場所：${P.protected.join("、")}`].filter(Boolean).join("　");
+ $("lgpr").hidden=false;$("ruleh").textContent="止めるのは、取り消せない判断だけ";$("rulec").hidden=false;$("rulef").hidden=true;$("rulep").textContent="作業の分け方と設計は、AIが理由を残して変えます。契約を変えるときだけ、もう一度承認を取ります。";
+};
+if(C){store.set((D.plans||[]).at(-1)?.at||new Date().toISOString());
+ $("fbx").onclick=async()=>{const t=$("fbt");if(!t.value.trim())return msg($("fbm"),"意見を書いてください。");if(await post($("fbm"),$("fbx"),"fb-"+Date.now(),{kind:"feedback",step:$("fbs").value,text:t.value.trim()},"送りました。次に確認したとき、作業に戻します。"))t.value=""};
+ $("steps").addEventListener("click",e=>{const k=e.target.dataset?.fb;if(k){$("fbs").value=k;setTimeout(()=>$("fbt").focus({preventScroll:true}))}})}
 const msg=(m,t)=>{m.textContent=t};
 const review=()=>{
  const L=P.steps.filter(s=>s.reviews?.length);$("rev").hidden=!L.length;
+ const live=new Set(L.flatMap(s=>revs(s).map(v=>`v-${s.id}-${v.id}`)));for(const c of [...$("revb").children])if(!live.has(c.id))c.remove();
  for(const s of L)for(const v of revs(s)){const k=`v-${s.id}-${v.id}`;let c=$(k);
   if(!c){c=document.createElement("article");c.id=k;c.innerHTML='<h3></h3><p class="s"></p><ol></ol><ul></ul><div class="e"></div>';$("revb").append(c);
    const e=c.children[4],id="i-"+k;
-   e.innerHTML=D.approved?`<label for="${id}">観点を追加（1行に1つ）</label><textarea id="${id}"></textarea><div class="act"><button type="button">追加を送る</button></div><p class="m" role="status"></p>`:`<label for="${id}">観点を直す（1行に1つ）</label><textarea id="${id}"></textarea>`;
+   e.innerHTML=D.approved?`<details><summary>観点を追加する</summary><label for="${id}">追加する観点（1行に1つ）</label><textarea id="${id}"></textarea><div class="act"><button type="button">追加を送る</button></div></details><p class="m" role="status"></p>`:`<label for="${id}">観点を直す（1行に1つ）</label><textarea id="${id}"></textarea>`;
    const t=e.querySelector("textarea");if(!D.approved)t.value=v.focus.join("\n");
    const b=e.querySelector("button");if(b)b.onclick=async()=>{const m=e.querySelector(".m"),x=t.value.split("\n").map(y=>y.trim()).filter(Boolean);if(!x.length)return;if(!db)return msg(m,"送れません。チャットで伝えてください。");b.disabled=true;
-    try{await db.doc("answers/focus-"+Date.now()).set({kind:"focus",fp:D.fp,step:s.id,review:v.id,texts:x,at:new Date().toISOString()});t.value="";msg(m,"送りました。ローカルのClaudeが反映すると、上の一覧に増えます。")}catch{msg(m,"送れませんでした。チャットで伝えてください。")}b.disabled=false}}
+    try{await db.doc("answers/focus-"+Date.now()).set({kind:"focus",fp:V.fp,step:s.id,review:v.id,texts:x,at:new Date().toISOString()});t.value="";msg(m,"送りました。ローカルのClaudeが反映すると、上の一覧に増えます。")}catch{msg(m,"送れませんでした。チャットで伝えてください。")}b.disabled=false}}
   c.children[0].textContent=`${s.title}：${v.by==="human"?v.who:BY[v.by]}`;
-  c.children[1].textContent=V.state[s.id].status==="done"?"通過":RV[v.status];
+  c.children[1].textContent=RV[v.status]+(v.status!=="ok"&&V.state[s.id].status==="done"?"（作業の完了後に追加か変更）":"");
   c.children[2].innerHTML=v.focus.map((f,i)=>{const q=v.results[i];return `<li>${E(f)}${i>=v.focus.length-v.added?"（追加）":""}${q?` <b>${FV[q[0]]||""}</b>${q[1]?` ${E(q[1])}`:""}`:""}</li>`}).join("");
   c.children[3].innerHTML=v.other.map(o=>`<li><b>${o[0]?"要修正":"参考"}</b> ${E(o[1])}</li>`).join("");
   if(D.approved)c.children[4].hidden=V.state[s.id].status==="done";
  }
 };
 if(!D.approved){$("reve").hidden=false;$("revs").onclick=async()=>{const m=$("revm");if(!db)return msg(m,"送れません。チャットで伝えてください。");$("revs").disabled=true;
- try{await db.doc("answers/reviews-v"+(P.version??1)).set({kind:"reviews",fp:D.fp,items:P.steps.flatMap(s=>(s.reviews||[]).map((v,i)=>({step:s.id,review:"r"+(i+1),focus:$(`i-v-${s.id}-r${i+1}`).value.split("\n").map(y=>y.trim()).filter(Boolean)}))),at:new Date().toISOString()});msg(m,"送りました。計画に反映したあと、承認はターミナルで行います。")}catch{msg(m,"送れませんでした。チャットで伝えてください。")}$("revs").disabled=false}}
+ try{await db.doc("answers/reviews-v"+(D.plan.version??1)).set({kind:"reviews",fp:D.fp,items:D.plan.steps.flatMap(s=>(s.reviews||[]).map((v,i)=>({step:s.id,review:"r"+(i+1),focus:$(`i-v-${s.id}-r${i+1}`).value.split("\n").map(y=>y.trim()).filter(Boolean)}))),at:new Date().toISOString()});msg(m,"送りました。計画に反映したあと、承認はターミナルで行います。")}catch{msg(m,"送れませんでした。チャットで伝えてください。")}$("revs").disabled=false}}
 const reports=()=>{
  let any=false;
  for(const s of P.steps){const r=rep(s);let c=$("r-"+s.id);
@@ -158,11 +203,11 @@ $("f").innerHTML=ASK.map(a=>`<fieldset><legend>${E(a.q)}</legend><p>${E(a.note)}
 const pick=a=>[...document.getElementsByName(a.id)].find(x=>x.checked)?.value.replace("（推奨）","");
 $("rec").onclick=()=>ASK.forEach(a=>$(a.id+"-0").click());
 $("send").onclick=async()=>{const b=$("send");b.disabled=true;
- try{await db.doc("answers/plan-v"+(P.version??1)).set({kind:"plan",fp:D.fp,answers:ASK.map(a=>({id:a.id,q:a.q,a:pick(a)||""})),note:$("note").value,at:new Date().toISOString()});$("msg").textContent="送りました。計画への反映後、承認はターミナルで行います。"}
+ try{await db.doc("answers/plan-v"+(D.plan.version??1)).set({kind:"plan",fp:D.fp,answers:ASK.map(a=>({id:a.id,q:a.q,a:pick(a)||""})),note:$("note").value,at:new Date().toISOString()});$("msg").textContent="送りました。計画への反映後、承認はターミナルで行います。"}
  catch{$("msg").textContent="送れませんでした。回答をコピーしてチャットに貼ってください。"}b.disabled=false};
 $("f").onsubmit=async e=>{e.preventDefault();
  const left=ASK.filter(a=>!pick(a)).length;
- const txt=`${P.title} 第${P.version??1}版への回答\n`+ASK.map((a,i)=>`${i+1}. ${a.q}\n→ ${pick(a)||"未回答"}`).join("\n")+($("note").value?`\n補足：${$("note").value}`:"");
+ const txt=`${P.title} 第${D.plan.version??1}版への回答\n`+ASK.map((a,i)=>`${i+1}. ${a.q}\n→ ${pick(a)||"未回答"}`).join("\n")+($("note").value?`\n補足：${$("note").value}`:"");
  try{await navigator.clipboard.writeText(txt);$("msg").textContent=left?`コピーしました。未回答が${left}件あります。`:"コピーしました。チャットに貼ってください。"}
  catch{$("out").hidden=false;$("out").value=txt;$("out").select();$("msg").textContent="自動でコピーできませんでした。下の文面を選択してコピーしてください。"}}}
 paint();
@@ -173,7 +218,7 @@ paint();
  if(!db){clearTimeout(timer);return off()}
  if($("send"))$("send").hidden=false;
  const ok=n=>{if(!n.metadata.fromCache){clearTimeout(timer);live.textContent="進捗は自動で更新されます。"}},bad=()=>{clearTimeout(timer);off()};
- db.doc("state/current").onSnapshot(n=>{ok(n);const v=n.exists&&n.data();if(v&&v.fp===D.fp&&v.rev>=V.rev&&v.state&&P.steps.every(s=>v.state[s.id])){V={...v,log:v.log||[]};paint()}},bad);
+ db.doc("state/current").onSnapshot(n=>{ok(n);const v=n.exists&&n.data();if(v&&v.rev>=V.rev&&v.state&&(C?v.plan?.id===P.id&&v.plan.steps.every(s=>v.state[s.id]):v.fp===D.fp&&P.steps.every(s=>v.state[s.id]))){V={...v,log:v.log||[]};if(C)P=v.plan;paint()}},bad);
  db.collection("answers").onSnapshot(n=>{A=Object.fromEntries(n.docs.map(d=>[d.id,d.data()]));reports()},bad);
  db.collection("reports").onSnapshot(n=>{R=Object.fromEntries(n.docs.map(d=>[d.id,d.data()]));paint()},bad);
 })();
