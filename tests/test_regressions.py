@@ -286,7 +286,7 @@ class WorkRegressionTests(test_flow.WorkInFlightCase):
     def test_long_message_reaches_a_slow_reader(self):
         slow = test_flow.FAKE_WORKER.replace("parent = os.getppid()", "parent = os.getppid()\ntime.sleep(1.5)")
         self.install_fake("claude", slow)
-        text = "長い指示" * 20000
+        text = "長い指示" * 10000  # パイプの容量より長く、Linuxの引数の上限より短い
         self.cli("work", "work", "--repo", self.repo, "--message", text)
         self.assertIn(text, self.calls("worker")[-1]["stdin"])
 
