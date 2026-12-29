@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -139,16 +140,35 @@ class MissionCase(unittest.TestCase):
             self.assertNotIn("Traceback", result.stderr)
         return result.stdout
 
-    def terminal(self, reply, *args):
+    def terminal(self, reply, *args, error=None):
+        """人の端末での操作。出力は読み続ける（読まないと、長い表示で詰まる）。画面の文字を返す。"""
         master, slave = pty.openpty()
+        shown = []
+
+        def drain():
+            while True:
+                try:
+                    data = os.read(master, 65536)
+                except OSError:
+                    return
+                if not data:
+                    return
+                shown.append(data)
+
+        reader = threading.Thread(target=drain, daemon=True)
         try:
             os.write(master, (reply + "\n").encode())
+            reader.start()
             result = subprocess.run(self.argv(*args), cwd=self.repo, env=self.env, timeout=TIMEOUT,
                                     stdin=slave, stdout=slave, stderr=subprocess.PIPE, encoding="utf-8")
-            self.assertEqual(result.returncode, 0, result.stderr)
         finally:
-            os.close(master)
             os.close(slave)
+            reader.join(1)
+            os.close(master)
+        self.assertEqual(result.returncode, 0 if error is None else 1, result.stderr)
+        if error is not None:
+            self.assertIn(error, result.stderr)
+        return b"".join(shown).decode("utf-8", "replace")
 
     def approve(self):
         self.terminal(str(self.plan["version"]), "approve")
