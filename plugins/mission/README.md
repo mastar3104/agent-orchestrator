@@ -10,6 +10,12 @@
 | `hooks` | 未承認・停止中のpush、PR作成と、AIによるマージを拒否 |
 | `scripts/mission.py` | 状態の記録、承認、HTMLの生成、クラウドの起動と報告の照合 |
 
+## 入れ方
+
+```
+/plugin install mission --marketplace mastar3104/agent-orchestrator
+```
+
 ## 役割分担
 
 - HTML：計画と設計の可視化
@@ -38,6 +44,12 @@ python3 <path>/mission.py close <id>                # 終了。hookの対象か�
 ```
 python3 <path>/mission.py review-human <id> <作業> <レビュー>   # 人のレビューを記録
 ```
+
+## 記録の守り方
+
+- 書き込みは1プロセスずつ。書きかけの末尾は次の書き込みで `events.corrupt` に退避する。途中の行が壊れていれば止まる。
+- クラウドの起動と指示は、送る前に予定を書く。結果が分からないまま落ちたときは、黙ってやり直さない。
+- レビュー結果は、レビュアー、観点、対象のコミット、比較元、マージ先に結びつく。どれかが変わると無効になる。
 
 ## 限界
 
