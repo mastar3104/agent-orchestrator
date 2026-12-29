@@ -1,0 +1,1 @@
+{"description":"未承認・停止中のミッションでは、対象リポジトリのpushとPR作成を止める","hooks":{"PreToolUse":[{"matcher":"Bash|Write|Edit|NotebookEdit|mcp__.*","hooks":[{"type":"command","command":"python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/mission.py\" hook","timeout":15}]}]}}

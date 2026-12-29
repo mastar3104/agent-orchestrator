@@ -1,0 +1,7 @@
+{
+  "name": "agent-orchestrator",
+  "owner": { "name": "mastar3104" },
+  "plugins": [
+    { "name": "mission", "source": "./plugins/mission", "description": "合意した契約の範囲で、AIがマージまで仕事を進めるためのプラグイン" }
+  ]
+}
