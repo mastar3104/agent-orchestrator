@@ -55,6 +55,17 @@ def design_hash(mid):
     return hashlib.sha256(design.read_bytes() if design.exists() else b"").hexdigest()[:16]
 
 
+def has_why(s):
+    return isinstance(s.get("why"), str) and bool(s["why"].strip())
+
+
+def without_why(mid):
+    """why を必須にする前に記録した作業。後から書かせると、完了した作業まで変更扱いになるので求めない。"""
+    e = last_plan(mid)
+    p = M.mdir(mid) / "plans" / f"{e['hash'][:16]}.json" if e else None
+    return {s["id"] for s in json.loads(p.read_text(encoding="utf-8"))["steps"] if not has_why(s)} if p and p.exists() else set()
+
+
 def validate(mid):
     c, plan, errs = contract(mid), M.raw_plan(mid), []
     errs += [f"contract.json に {k} がありません" for k in NEED if k not in c]
@@ -76,7 +87,10 @@ def validate(mid):
     for g in c.get("gates", []):
         if steps.get(g, {}).get("who") != "gate":
             errs.append(f"契約のゲート {g} が計画にありません")
+    old = without_why(mid)
     for s in plan["steps"]:
+        if not has_why(s) and s.get("id") not in old:
+            errs.append(f"作業 {s.get('id')} に why（何のために必要か）を書いてください")
         if s.get("run") == "session" and s.get("who") != "AI":
             errs.append(f"作業 {s.get('id')} の run を session にできるのは who が AI のときだけです")
     return errs
@@ -107,7 +121,7 @@ def guard(mid):
         M.die("計画か設計が変わっています。replan --reason で理由を記録してから進めてください")
 
 
-FIELDS = {"title": "名前", "detail": "やること", "evidence": "完了条件", "deps": "依存", "who": "担当", "run": "実行場所", "output": "成果", "reviews": "レビュー", "needs_merged": "マージ待ち"}
+FIELDS = {"title": "名前", "why": "何のために", "detail": "やること", "evidence": "完了条件", "deps": "依存", "who": "担当", "run": "実行場所", "output": "成果", "reviews": "レビュー", "needs_merged": "マージ待ち"}
 
 
 def progress(mid):

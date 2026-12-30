@@ -5,10 +5,11 @@ import os
 import pty
 import select
 import subprocess
+import sys
 import time
 from contextlib import contextmanager
 
-from helpers import MissionCase, TIMEOUT
+from helpers import MissionCase, SCRIPT, TIMEOUT
 
 
 class FlowCase(MissionCase):
@@ -78,7 +79,7 @@ class ContractCase(FlowCase):
 
     def add_step(self, key, **fields):
         step = dict(id=key, who="AI", row=len(self.plan["steps"]) + 1, deps=["plan"],
-                    title=key, detail="検証する", evidence="検証結果")
+                    title=key, why="結果を確かめるため", detail="検証する", evidence="検証結果")
         step.update(fields)
         self.plan["steps"].append(step)
         return step
@@ -124,6 +125,52 @@ print(json.dumps(dict(state="OPEN", isDraft=False, headRefOid=os.environ["PR_HEA
 
     def resume(self, stop):
         self.terminal("再開", "resume", "--decision", "続行", "--stop", stop)
+
+
+class WhyTests(ContractCase):
+    def test_every_step_needs_a_reason_before_approval(self):
+        for bad in (None, "", " 　", ["理由"]):
+            self.task["why"] = bad
+            self.save_contract()
+            self.save_plan()
+            self.cli("check", error="作業 work に why")
+            self.cli("approve", error="作業 work に why")
+            self.assertFalse(self.ledger.exists())
+        del self.task["why"]
+        self.save_plan()
+        self.cli("check", error="作業 work に why")
+        self.task["why"] = "使えるようにするため"
+        self.save_plan()
+        self.cli("check")
+
+    def test_mission_recorded_without_reasons_can_go_on(self):
+        # why を必須にする前の版で承認したミッション。記録済みの計画から why を除いて再現する
+        self.start()
+        for s in self.plan["steps"]:
+            s.pop("why", None)
+        self.save_plan()
+        old = self.events("plan")[-1]["hash"]
+        code = "import sys; sys.path.insert(0, sys.argv[1]); import flow; print(flow.snapshot(sys.argv[2]))"
+        new = subprocess.run([sys.executable, "-B", "-c", code, str(SCRIPT.parent), self.mid], env=self.env,
+                             capture_output=True, text=True, check=True).stdout.strip()
+        self.ledger.write_text(self.ledger.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+        self.assertTrue(self.status()["plan_recorded"])
+        self.cli("check")
+        self.cli("step", "work", "done", "--evidence", "検証済み")
+        self.add_step("later")
+        self.save_plan()
+        self.cli("replan", "--reason", "作業を追加")
+        # 新しく足す作業には求める
+        self.add_step("bare", why="")
+        self.save_plan()
+        self.reject("replan", "--reason", "作業を追加", error="作業 bare に why")
+
+    def test_changed_reason_is_shown_in_the_plan_history(self):
+        self.start()
+        self.task["why"] = "別の理由"
+        self.save_plan()
+        self.cli("replan", "--reason", "目的を見直した")
+        self.assertIn(["何のために", "使えるようにするため", "別の理由"], self.events("plan")[-1]["changes"][0]["diff"])
 
 
 class PlanRecordTests(ContractCase):
