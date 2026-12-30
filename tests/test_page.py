@@ -22,6 +22,7 @@ window.claude={use:async()=>({
  collection:c=>({onSnapshot:f=>f({metadata:{fromCache:false},docs:(c==="reports"?__REPORTS__:[]).map(d=>({id:d.id,data:()=>d}))})})})};
 addEventListener("load",()=>setTimeout(async()=>{
  const $=i=>document.getElementById(i),wait=()=>new Promise(r=>setTimeout(r,50));let out;
+ const node=k=>document.querySelector(`#map [href="#s-${k}"]`),say=t=>{$("ct").value=t;$("cadd").click()};
  try{await(async()=>{__DRIVE__})();await wait();
   out={wrote,copied,buttons:[...document.querySelectorAll("button")].map(b=>b.textContent),...window.more}}catch(e){out={error:String(e)}}
  const p=document.createElement("pre");p.id="result";p.textContent=JSON.stringify(out);document.body.append(p)},50));
@@ -59,33 +60,66 @@ class PageTest(MissionCase):
         self.assertFalse([b for b in out["buttons"] if "送る" in b or "伝える" in b])
         return out
 
-    def test_opinion_before_and_after_approval(self):
-        script = """
-          document.querySelector('[data-fb="plan"]').click();await wait();
-          window.more={shown:$("fb").getClientRects().length>0,step:$("fbs").value};
-          $("fbt").value="範囲を狭めたい";$("fbx").click();await wait();more.msg=$("fbm").textContent"""
+    def test_step_opens_beside_the_map_without_scrolling(self):
+        self.task["detail"] = "一行目\n二行目"
+        self.save_plan()
+        out = self.drive("""
+          const top=()=>node("work").getBoundingClientRect().top,y=scrollY,t=top();window.more={map:node("work").textContent};
+          node("work").click();await wait();
+          more.open=!$("peek").hidden;more.title=$("pt").textContent;more.body=$("pb").innerText;more.moved=[scrollY-y,top()-t];
+          more.next=$("pnext").disabled;$("pprev").click();await wait();more.prev=$("pt").textContent;
+          document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));await wait();
+          more.closed=$("peek").hidden;more.focus=document.activeElement===node("plan")""")
+        self.assertIn("使えるようにするため", out["map"])
+        self.assertEqual((out["open"], out["title"], out["moved"]), (True, "作業", [0, 0]))
+        for text in ("何のために\n", "使えるようにするため", "一行目\n二行目", "検証", "レビュー観点", "元の観点"):
+            self.assertIn(text, out["body"])
+        self.assertEqual((out["next"], out["prev"], out["closed"], out["focus"]), (True, "計画", True, True))
+
+    def test_old_plan_without_a_reason_is_still_shown(self):
+        del self.task["why"]
+        self.save_plan()
+        out = self.drive("""node("work").click();await wait();window.more={body:$("pb").innerText}""")
+        self.assertIn("計画に書かれていません", out["body"])
+
+    def test_comments_are_collected_and_copied_together(self):
+        (self.directory / "design.html").write_text("<section><h2>仕組み</h2><p>説明</p></section>", encoding="utf-8")
         for approve in (False, True):
             if approve:
                 self.approve()
-            out = self.drive(script)
-            self.assertEqual((out["shown"], out["step"]), (True, "plan"))
-            self.assertIn("作業 plan（計画）\n→ 範囲を狭めたい", out["copied"][0])
-            self.assertIn(self.mid, out["copied"][0])
+            out = self.drive("""localStorage.clear();
+              node("work").click();await wait();say("範囲を狭めたい");
+              document.querySelector("[data-rv=r1]").click();say("観点を足したい");
+              $("px").click();document.querySelector("#doc .cb").click();say("図が読みにくい");
+              $("cp").value="{}";say("期限を延ばしたい");await wait();
+              window.more={node:node("work").textContent,saved:JSON.parse(localStorage.getItem("mission-comments-sample")).c.length};
+              $("ca").click();await wait();more.msg=$("cs").textContent""")
+            self.assertEqual(len(out["copied"]), 1)
+            for text in (self.mid, "第1版へのコメント（4件）", "1. 作業 work（作業）\n→ 範囲を狭めたい",
+                         "2. 作業 work（作業）のレビュー r1 の観点\n→ 観点を足したい",
+                         "3. 設計と結果「仕組み」\n→ 図が読みにくい", "4. 計画の全体\n→ 期限を延ばしたい"):
+                self.assertIn(text, out["copied"][0])
+            self.assertIn("コメント 2", out["node"])
+            self.assertEqual(out["saved"], 4)
             self.assertIn("チャットに貼って", out["msg"])
 
+    def test_comment_can_be_edited_deleted_and_restored(self):
+        out = self.drive("""localStorage.clear();const act=x=>document.querySelector(`[data-do=${x}]`).click();
+          node("work").click();await wait();say("元の文");
+          $("ct").value="書きかけ";$("ct").oninput();$("pprev").click();await wait();$("pnext").click();await wait();
+          window.more={draft:$("ct").value};
+          act("edit");$("ce").value="<b>直した文</b>";act("save");more.edited=$("pc").innerText;
+          act("del");more.deleted=$("pc").innerText;$("cs").querySelector("button").click();
+          $("plist").click();$("ca").click()""")
+        self.assertEqual(out["draft"], "書きかけ")
+        self.assertIn("<b>直した文</b>", out["edited"])
+        self.assertNotIn("直した文", out["deleted"])
+        self.assertIn("→ <b>直した文</b>", out["copied"][0])
     def test_answers(self):
         out = self.drive("""$("q1-1").click();$("note").value="補足あり";$("copy").click()""")
         self.assertIn("第1版への回答", out["copied"][0])
         self.assertIn("→ 案B", out["copied"][0])
         self.assertIn("補足あり", out["copied"][0])
-
-    def test_review_focus(self):
-        out = self.drive("""$("revs").click();await wait();$("i-v-work-r1").value="直した観点";$("revs").click()""")
-        self.assertEqual(len(out["copied"]), 1)  # 直していなければコピーしない
-        self.assertIn("レビュー r1\n- 直した観点", out["copied"][0])
-        self.approve()
-        out = self.drive("""$("i-v-work-r1").value="足す観点";document.querySelector("#revb button").click()""")
-        self.assertIn("レビュー r1\n- 足す観点", out["copied"][0])
 
     def test_overturn(self):
         self.approve()
@@ -96,11 +130,11 @@ class PageTest(MissionCase):
         self.assertIn("→ 変更にする", out["copied"][0])
 
     def test_text_is_shown_when_copy_fails(self):
-        out = self.drive("""window.noCopy=true;$("fbt").value="意見";$("fbx").click();await wait();$("fbx").click();await wait();
+        out = self.drive("""localStorage.clear();window.noCopy=true;$("cm").click();say("意見");
+          $("ca").click();await wait();$("ca").click();await wait();
           window.more={shown:[...document.querySelectorAll("textarea.out")].map(x=>x.value)}""")
         self.assertEqual(len(out["shown"]), 1)
         self.assertIn("→ 意見", out["shown"][0])
-
     def test_answer_to_cloud_question(self):
         self.approve()
         report = dict(id="work", run="run1", status="question", question=dict(id="q", text="どちらにしますか"))

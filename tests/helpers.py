@@ -91,8 +91,8 @@ class MissionCase(unittest.TestCase):
         self.install_fake("codex", FAKE_CODEX)
         self.install_fake("gh", 'raise SystemExit("unexpected gh invocation")')
 
-        gate = dict(id="plan", who="gate", title="計画", detail="確認", evidence="承認", row=1)
-        self.task = dict(id="work", who="AI", title="作業", detail="変更", evidence="検証",
+        gate = dict(id="plan", who="gate", title="計画", why="ずれをなくすため", detail="確認", evidence="承認", row=1)
+        self.task = dict(id="work", who="AI", title="作業", why="使えるようにするため", detail="変更", evidence="検証",
                          row=2, deps=["plan"])
         self.plan = dict(id=self.mid, version=1, title="テスト", goal="検証", deadline="未定",
                          repos=[str(self.repo)], steps=[gate, self.task], merge="human",

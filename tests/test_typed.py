@@ -114,7 +114,7 @@ class TypedOtherTests(TypedCase):
         self.assertTrue(self.status()["closed"])
 
     def test_gate(self):
-        self.plan["steps"].append(dict(id="g1", who="gate", row=3, deps=["plan"], title="確認", detail="確認", evidence="承認"))
+        self.plan["steps"].append(dict(id="g1", who="gate", row=3, deps=["plan"], title="確認", why="公開の前に止めるため", detail="確認", evidence="承認"))
         self.save_plan()
         self.cli("replan", "--reason", "確認を足す")
         number = self.number("approve", f"{self.mid} g1")
