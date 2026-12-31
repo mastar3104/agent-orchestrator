@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <title>__TITLE__</title>
-<meta name="claude:search" content="ミッションの合意用ワークフロー。作業の分解図、設計、止まる条件、決定事項の回答欄、進捗と記録を1ページで見る。作業を押すと、目的、内容、レビュー観点が右のパネルに開く。コメントを書きため、一覧をまとめてコピーできる。白地に黄色の確認ポイントを置いた計画ボード。ミッションボード、進行表。">
+<meta name="claude:search" content="ミッションの合意用ワークフロー。担当ごとのレーンに分けたBPMNの業務フロー図、設計、止まる条件、決定事項の回答欄、進捗と記録を1ページで見る。作業を押すと、目的、内容、レビュー観点が右のパネルに開く。コメントを書きため、一覧をまとめてコピーできる。白地に黄色の確認ポイントを置いた計画ボード。ミッションボード、進行表。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700&family=Noto+Sans+JP:wght@400;700&display=swap">
 <style>
@@ -19,27 +19,32 @@ p{max-width:44em;margin-block:0 14px}section>p,header>p{margin-inline:auto;max-w
 <style>
 .now{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding-block:14px;border-block:1px solid var(--line);margin-block:18px}
 .now b{display:block;font-size:19px;line-height:1.35}
-.map{display:grid;gap:22px;margin-top:22px;container-type:inline-size}
-.row{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px;position:relative}
-.row:not(:last-child)::after{content:"↓";position:absolute;left:50%;bottom:-23px;transform:translateX(-50%);font-size:16px;line-height:1.4}
-.node{display:block;padding:11px 12px;border:1px solid var(--line);background:var(--soft);border-radius:4px;text-decoration:none;line-height:1.4;font-size:15px}
-.node b{display:block}.node small{display:block;font-size:13px;color:var(--sub)}
-.node .y{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:14px;font-weight:400;margin:3px 0 5px}
-.node:hover{border-color:var(--ink)}.node.on{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink)}
-.node.hum{background:var(--bg);border:1px dashed var(--ink)}
-.node.gate{background:var(--y);color:#101418;border-color:var(--y);font-weight:700}.node.gate small{color:#101418;font-weight:400}
-.node.done{background:var(--ink);color:var(--bg);border-color:var(--ink)}.node.done small{color:var(--bg)}
-.node.pr{border:3px double var(--ink);background:var(--bg)}.node.doing{outline:3px solid var(--ink)}.node.stop{outline:3px solid var(--red)}
-.node:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-@container(max-width:560px){.row.w3{grid-template-columns:minmax(0,1fr)}}@container(max-width:380px){.row.w2{grid-template-columns:minmax(0,1fr)}}@media(max-width:600px){.now b{font-size:16px}}
+.scroll{overflow-x:auto;overscroll-behavior-x:contain}#mapbox{margin-top:22px;max-width:1800px}
+.bp{position:relative;border:1.5px solid var(--ink);margin-left:1.5px;border-left:0}.bp svg.ln{position:absolute;inset:0;overflow:visible;color:var(--ink)}
+.bp .hd{position:sticky;left:0;width:60px;height:100%;z-index:2;background:var(--bg);display:grid;grid-template-columns:30px 30px;box-shadow:-1.5px 0 var(--ink)}
+.bp .hd div{writing-mode:vertical-rl;text-orientation:sideways;transform:rotate(180deg);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;line-height:1.2;border-left:1.5px solid var(--ink);overflow:hidden;white-space:nowrap}
+.bp .hd div+div{border-bottom:1px solid var(--ink)}.bp .hd div:nth-child(2){border-bottom:0}
+.bp .lb{position:absolute;width:104px;transform:translateX(-50%);text-align:center;font-size:13px;line-height:1.35;font-weight:700}.bp .lb.up{transform:translate(-50%,-100%)}
+.node{position:absolute;display:block;padding:7px 10px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:10px;text-decoration:none;line-height:1.35;font-size:14px;overflow:hidden}
+.node b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.node small{display:block;font-size:12px;line-height:18px;white-space:nowrap}
+.node .tp{display:flex;gap:6px;align-items:center;margin-bottom:2px}.node .tp svg{flex:none}
+.node .y{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:13px;margin-top:2px}
+a.node:hover{background:var(--soft)}.node.on{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink);z-index:1}
+.node.gate,a.node.gate:hover{background:var(--y);color:#101418}
+.node.done,a.node.done:hover{background:var(--ink);color:var(--bg)}
+.node i{font-style:normal;font-weight:700;background:var(--ink);color:var(--bg);border-radius:9px;padding:0 8px}.node.gate i{background:#101418;color:#fff}.node.stop i{background:var(--red);color:var(--bg)}
+.node:focus-visible,.scroll:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#fit{background:transparent;color:var(--ink);border-color:var(--ink);font-size:14px;min-height:44px;padding:6px 14px;margin-top:12px}
+@media(max-width:600px){.now b{font-size:16px}}
 </style>
 <header>
 <h1>__TITLE__</h1>
 <p>__GOAL__ 黄色は、責任者の確認を待って止まる場所です。</p>
 <div class="now"><div><span class="sub">現在地</span><b id="cur"></b></div><div><span class="sub">完了したAI作業</span><b id="cnt"></b></div><div><span class="sub">期限</span><b>__DEADLINE__</b></div></div>
-<div class="map" id="map"></div>
+<div class="scroll" id="mapbox" tabindex="0" role="region" aria-label="作業の流れ（横にスクロールできます）"><div id="map"></div></div>
+<div><button type="button" id="fit" aria-pressed="false">全体を表示</button></div>
 <p class="sub" id="live" role="status" style="margin-top:20px"></p>
-<p class="sub">点線は人の作業、黄色は確認、塗りつぶしは完了、太枠は進行中<span id="lgpr" hidden>、二重線はPR確認中</span>。作業を押すと、右に詳細が開きます。</p>
+<p class="sub">BPMNの記号で描いています。横の帯（レーン）は担当、矢印は順番です。歯車はAIの作業、人の形は人の作業。＋のひし形で分かれた作業は、どれから進めてもよく、＋のひし形に集まる所では、全部終わるまで待ちます。塗りつぶしは完了。作業を押すと、右に詳細が開きます。</p>
 </header>
 
 <style>#stop{background:var(--red);color:var(--bg)}#stop li{margin-bottom:6px}#stop h3{margin-top:14px}</style>
@@ -73,12 +78,11 @@ button{font:inherit;font-weight:700;min-height:46px;padding:8px 18px;border:1px 
 <section id="fb" hidden><h2>指摘と対応</h2><p>PRのコメント、CIの失敗、チャットで伝えた意見と、その対応です。</p><div id="fbb"></div></section>
 
 <style>.lv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}.lv>div{padding:18px;border:1px solid var(--line)}.lv>div:last-child{background:var(--ink);color:var(--bg)}.lv ul{padding-left:1.2em;margin:8px 0 0;font-size:15px}.lv li{margin-bottom:6px}
-.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:20px;font-size:15px}.flow span{border:1px solid var(--line);padding:8px 12px;border-radius:4px}.flow span.yel{border-color:var(--y)}@media(max-width:760px){.lv{grid-template-columns:minmax(0,1fr)}}</style>
+@media(max-width:760px){.lv{grid-template-columns:minmax(0,1fr)}}</style>
 <section id="con" hidden><h2>契約（責任者が承認した範囲）</h2><div class="lv" id="conb"></div><p class="sub" id="conr" style="margin-top:14px"></p></section>
 <section><h2 id="ruleh">想定外が出たら、全体を止めて聞く</h2>
 <div class="lv" id="rules"></div>
-<div class="flow" id="rulec" hidden><span>発見</span>→<span>取り消せる：暫定案で進め、判断カードを出す</span>／<span>取り消せない、契約が変わる：その作業と依存先だけを停止</span>→<span class="yel">責任者が判断</span></div>
-<div class="flow" id="rulef"><span>発見</span>→<span>全作業を停止</span>→<span>このページに「停止」と、事実・影響・選択肢・推奨を記載</span>→<span class="yel">責任者が判断</span>→<span>計画を更新して再開</span></div>
+<div class="scroll" id="rulebox" tabindex="0" role="region" aria-label="想定外が出たときの流れ（横にスクロールできます）" style="margin-top:20px"><div id="rulem"></div></div>
 <p class="sub" id="rulep" style="margin-top:14px">合意後に設計や範囲が変わるときは計画の版を上げ、もう一度合意を取ります。進捗の更新だけなら版は上げません。</p></section>
 
 <style>.log{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:7em minmax(0,1fr);gap:12px;font-size:15px}</style>
@@ -121,9 +125,72 @@ const C=!!P.contract;
 const BY={claude:"Claude",codex:"Codex"},RV={todo:"未実施",ok:"通過",issue:"指摘あり"},FV={ok:"問題なし",issue:"指摘",unknown:"未確認"};
 const revs=s=>(s.reviews||[]).map((v,i)=>({by:v.by,who:v.who,id:"r"+(i+1),focus:v.focus,status:"todo",added:0,results:[],other:[],...(V.state[s.id].reviews||[]).find(x=>x.id==="r"+(i+1))}));
 const rep=s=>{const r=R[s.id];return r&&V.state[s.id].run&&r.run===V.state[s.id].run&&V.state[s.id].status!=="done"?r:null};
+
+// ---- BPMNの図。位置は、作業の依存関係だけから決める ----
+const ICON={AI:`<circle cx="8" cy="8" r="4.6"/><circle cx="8" cy="8" r="1.7"/>${[0,45,90,135,180,225,270,315].map(a=>`<path d="M8 3.4V.9" transform="rotate(${a} 8 8)"/>`).join("")}`,人:'<circle cx="8" cy="4.6" r="3.1"/><path d="M2 15c0-8 12-8 12 0z"/>'};
+const icon=k=>`<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">${ICON[k]}</svg>`;
+// N：図形（k は start / end / and / xor / task、l はレーン）、X：シーケンスフロー（a から b、t は条件）
+const draw=(key,title,lanes,N,X,tw,th)=>{
+ const by=new Map(N.map(n=>[n.id,n])),half=n=>n.k==="task"?tw/2:n.k==="start"||n.k==="end"?17:22;
+ for(const e of X){e.p=by.get(e.a);e.q=by.get(e.b)}
+ const col=n=>n.c??=X.reduce((m,e)=>e.q===n?Math.max(m,col(e.p)+1):m,0),rest=n=>n.r??=X.reduce((m,e)=>e.p===n?Math.max(m,rest(e.q)+1):m,0);
+ N.forEach(col);N.forEach(rest);
+ const cols=Math.max(...N.map(n=>n.c))+1,y=o=>Y[o.l+o.t];let Y,band,H,cx,turn,W,bad;
+ // 別々の矢印が重なるときは、段の選び方を少し変えて置き直す。同じ計画なら、いつも同じ図になる
+ const layout=k=>{
+ let r=k*7919+1;const shake=()=>k&&(r=r*48271%2147483647)/2147483647*Math.min(3,k/8);
+ // 縦の位置。同じ列で重ならない段を選ぶ。列をまたぐ矢印にも、通り道の段を取っておく
+ const used=new Set(),ext={};Y={};band=[];H=0;cx=[];turn=[];W=78;bad=0;
+ const place=(o,l,c,d,want)=>{
+  const b=ext[l]??=[0,0],span=t=>Array.from({length:d-c+1},(_,i)=>`${l},${t},${c+i}`);let best=b[1]+1,cost=1/0;
+  for(let t=b[0]-1;t<=b[1]+1;t++){const q=Math.abs(t-want)+(t<b[0]||t>b[1]?.6:0)+shake();if(q<cost&&!span(t).some(k=>used.has(k)))[best,cost]=[t,q]}
+  span(best).forEach(k=>used.add(k));ext[l]=[Math.min(b[0],best),Math.max(b[1],best)];o.l=l;o.t=best};
+ const near=(l,L)=>{const s=L.find(x=>x.l===l);return s?s.t:L[0]&&lanes.indexOf(L[0].l)>lanes.indexOf(l)?ext[l]?.[1]??0:ext[l]?.[0]??0};
+ for(let c=0;c<cols;c++){
+  for(const n of N.filter(n=>n.c===c).sort((a,b)=>b.r-a.r)){const src=X.filter(e=>e.q===n).sort((a,b)=>b.p.c-a.p.c).map(e=>e.q.c-e.p.c>1?e:e.p);place(n,n.l,c,c,near(n.l,src))}
+  for(const e of X.filter(e=>e.p.c===c-1&&e.q.c>c))place(e,e.q.l,c,e.q.c-1,near(e.q.l,[e.p]))}
+ for(const l of lanes.filter(l=>ext[l])){const top=H;H+=6;
+  for(let t=ext[l][0];t<=ext[l][1];t++){const L=N.filter(n=>n.l===l&&n.t===t),h=L.some(n=>n.k==="task")?th+22:L.some(n=>n.label)?112:L.length?58:22;Y[l+t]=H+h/2;H+=h}
+  H+=6;if(H-top<76)H=top+76;band.push([l,top,H-top])}
+ // 横の位置。列の間に、縦に走る線を1本ずつずらして置く
+ for(let c=0;c<cols;c++){
+  const L=N.filter(n=>n.c===c),w=L.some(n=>n.k==="task")?tw:L.some(n=>n.label)?104:44;cx[c]=W+w/2;W+=w;
+  const G=X.filter(e=>e.p.c<=c&&e.q.c>c).map(e=>({e,s:e.p.c===c?e.p:e,d:e.q.c===c+1?e.q:e})),nets=new Map();
+  for(const g of G){const k=G.filter(x=>x.d===g.d).length>1?g.d:g.s;nets.set(k,[...nets.get(k)||[],g])}
+  let left=[...nets.values()].filter(v=>v.some(g=>y(g.s)!==y(g.d))),i=0;turn[c]=new Map();
+  while(left.length){let n=left.find(q=>!left.some(p=>p!==q&&p.some(a=>q.some(b=>y(a.s)===y(b.d)))));if(!n){bad++;n=left[0]}
+   for(const g of n)turn[c].set(g.e,W+14+i*10);i++;left=left.filter(x=>x!==n)}
+  if(c<cols-1)W+=36+Math.max(0,i-1)*10+(G.some(g=>g.e.t2)?34:0)}
+ W+=18;return bad};
+ let most=[1/0,0];for(let k=0;k<80&&most[0];k++){const n=layout(k);if(n<most[0])most=[n,k]}layout(most[1]);
+ const line=e=>{let d=`M${cx[e.p.c]+half(e.p)} ${y(e.p)}`;for(let c=e.p.c;c<e.q.c;c++){const a=c===e.p.c?e.p:e,b=c+1===e.q.c?e.q:e;if(y(a)!==y(b))d+=`H${turn[c].get(e)}V${y(b)}`}return d+`H${cx[e.q.c]-half(e.q)}`};
+ return `<div class="bp" style="width:${W}px;height:${H}px"><svg class="ln" width="${W}" height="${H}" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><defs><marker id="${key}" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor" stroke="none"/></marker></defs>`
+ +band.slice(1).map(b=>`<path d="M60 ${b[1]}H${W}" stroke-width="1"/>`).join("")
+ +X.map(e=>`<path data-e="${E(e.a)}|${E(e.b)}" d="${line(e)}" marker-end="url(#${key})"/>${e.t2?`<text x="${(turn[e.p.c].get(e)??cx[e.p.c]+half(e.p))+6}" y="${y(e.q.c-e.p.c>1?e:e.q)-7}" font-size="13" font-weight="700" fill="currentColor" stroke="none">${E(e.t2)}</text>`:""}`).join("")
+ +N.filter(n=>n.k!=="task").map(n=>{const a=cx[n.c],b=y(n);return n.k==="start"||n.k==="end"?`<circle data-k="${n.k}" cx="${a}" cy="${b}" r="${n.k==="end"?15.5:17}" stroke-width="${n.k==="end"?4:1.5}"/>`:`<path data-k="${n.k}" d="M${a} ${b-22}l22 22l-22 22l-22-22z"/>${n.k==="and"?`<path d="M${a-10} ${b}h20M${a} ${b-10}v20" stroke-width="3"/>`:""}`}).join("")
+ +`</svg><div class="hd"><div style="grid-row:1/99" title="${E(title)}">${E(title)}</div>${band.map(b=>`<div style="height:${b[2]}px">${E(b[0])}</div>`).join("")}</div>`
+ +N.map(n=>n.k==="task"?n.card(`left:${cx[n.c]-tw/2}px;top:${y(n)-th/2}px;width:${tw}px;height:${th}px`):n.label?`<span class="lb${n.k==="xor"?" up":""}" style="left:${cx[n.c]}px;top:${y(n)+(n.k==="xor"?-26:21)}px">${E(n.label)}</span>`:"").join("")+"</div>"};
+const LANE={gate:"責任者",人:"担当者（人）",AI:"AI"};
+const chart=T=>{
+ // 別の依存先を通って必ず先に終わるものは、線を引かない。詳細の「前後の作業」にはすべて出る
+ const anc=new Map(),dep=new Map(),next=new Map(T.map(s=>[s.id,[]])),N=[],X=[],go=(a,b)=>X.push({a,b});
+ for(const s of T){const d=[...new Set(s.plan.deps||[])].filter(k=>anc.has(k));anc.set(s.id,new Set(d.flatMap(k=>[k,...anc.get(k)])));
+  const m=d.filter(k=>!d.some(o=>anc.get(o).has(k)));dep.set(s.id,m);for(const k of m)next.get(k).push(s.id)}
+ const roots=T.filter(s=>!dep.get(s.id).length),ends=T.filter(s=>!next.get(s.id).length),first=LANE[T[0].who];
+ const more=s=>[s.held&&"停止の影響で待機",V.recheck?.[s.id]&&"再検証が必要",(n=>n&&`コメント ${n}`)(notes().filter(c=>c.step===s.id).length)].filter(Boolean).join("・");
+ const th=94+(T.some(s=>s.plan.why)?56:0)+(T.some(more)?18:0);
+ N.push({id:"start",k:"start",l:first,label:"合意が必要"});if(roots.length>1){N.push({id:"start>",k:"and",l:first});go("start","start>")}
+ for(const s of T){const l=LANE[s.who],id="s-"+s.id,p=rep(s),D2=dep.get(s.id),R2=revs(s.plan),st=p?RS[p.status]||S[s.status]:S[s.status];
+  N.push({id,k:"task",l,card:at=>`<a class="node ${s.who==="gate"?"gate":""} ${E(s.status)}" style="${at}" href="#s-${E(s.id)}" title="${E(s.title)}"><small class="tp">${icon(s.who==="AI"?"AI":"人")}${["todo","done"].includes(s.status)&&!p?`<span>${st}</span>`:`<i>${st}</i>`}${R2.length&&(s.status!=="done"||R2.some(v=>v.status!=="ok"))?`<span>レビュー ${R2.filter(v=>v.status==="ok").length}/${R2.length}</span>`:""}</small><b>${E(s.title)}</b>${s.plan.why?`<span class="y">${E(s.plan.why)}</span>`:""}${more(s)?`<small>${more(s)}</small>`:""}</a>`});
+  if(D2.length>1){N.push({id:">"+id,k:"and",l});go(">"+id,id)}
+  if(next.get(s.id).length>1){N.push({id:id+">",k:"and",l});go(id,id+">")}
+  for(const d of D2.length?D2:[null])go(d===null?roots.length>1?"start>":"start":`s-${d}`+(next.get(d).length>1?">":""),(D2.length>1?">":"")+id)}
+ // 続きのない作業は、その場で終える。すべての経路が終わると、全体が終わる
+ ends.forEach((s,i)=>{N.push({id:"end"+i,k:"end",l:LANE[s.who],label:i===ends.length-1?"最後の作業が完了":"分岐の作業が完了"});go("s-"+s.id,"end"+i)});
+ return draw("mapa",P.title,Object.values(LANE),N,X,172,th)};
 const paint=()=>{
  const T=P.steps.map(s=>({...s,proof:s.evidence,...V.state[s.id],run:s.run,plan:s,held:!!V.state[s.id].blocked&&V.state[s.id].status!=="stop"})),rows=[];T.forEach(s=>(rows[s.row]??=[]).push(s));
- put($("map"),rows.filter(Boolean).map(r=>`<div class="row w${r.length}" style="--n:${r.length}">${r.map(s=>{const p=rep(s),n=notes().filter(c=>c.step===s.id).length;return `<a class="node ${s.who==="gate"?"gate":s.who==="人"?"hum":""} ${E(s.status)}" href="#s-${E(s.id)}"><b>${E(s.title)}</b>${s.plan.why?`<span class="y">${E(s.plan.why)}</span>`:""}<small>${W(s)}・${p?RS[p.status]||S[s.status]:S[s.status]}${s.plan.reviews?.length&&(s.status!=="done"||revs(s.plan).some(v=>v.status!=="ok"))?`・レビュー ${revs(s.plan).filter(v=>v.status==="ok").length}/${s.plan.reviews.length}`:""}${s.held?"・停止の影響で待機":""}${V.recheck?.[s.id]?"・再検証が必要":""}${n?`・コメント ${n}`:""}</small></a>`}).join("")}</div>`).join(""));
+ put($("map"),chart(T));
  const at=["stop","wait","doing","pr","todo"].map(k=>T.find(s=>s.status===k)).find(Boolean);
  $("cur").textContent=V.closed?"終了":at?`${at.title}（${S[at.status]}）`:"すべて完了";
  const ai=T.filter(s=>s.who==="AI");$("cnt").textContent=`${ai.filter(s=>s.status==="done").length} / ${ai.length}`;
@@ -162,7 +229,7 @@ const extra=()=>{
  $("fbb").innerHTML=W2.map(f=>`<article><h3><a href="#s-${E(f.step)}">${E(name(f.step))}</a>（${E(f.id)}）</h3>${fbk(f)}</article>`).join("");
  $("con").hidden=false;$("conb").innerHTML=[["ミッションの完了条件",P.done_when],["やらないこと",P.non_goals],["判断の規則",(P.rules||[]).map(x=>x.text)]].map(([t,l])=>`<div><h3>${t}</h3><ul>${l.map(x=>`<li>${E(x)}</li>`).join("")}</ul></div>`).join("");
  $("conr").textContent=[`範囲外の修正：${V.budget.used} / ${V.budget.lines}行`,`マージ：${P.merge==="ai"?"AI（条件がそろったとき）":"責任者"}`,(P.protected||[]).length&&`守る場所：${P.protected.join("、")}`].filter(Boolean).join("　");
- $("lgpr").hidden=false;$("ruleh").textContent="止めるのは、取り消せない判断だけ";$("rulec").hidden=false;$("rulef").hidden=true;$("rulep").textContent="作業の分け方と設計は、AIが理由を残して変えます。契約を変えるときだけ、もう一度承認を取ります。";
+ $("ruleh").textContent="止めるのは、取り消せない判断だけ";$("rulep").textContent="作業の分け方と設計は、AIが理由を残して変えます。契約を変えるときだけ、もう一度承認を取ります。";
 };
 if(C)store.set((D.plans||[]).at(-1)?.at||new Date().toISOString());
 const msg=(m,t)=>{m.textContent=t};
@@ -232,10 +299,17 @@ const hash=h=>{try{history.replaceState(history.state,"",h)}catch{}}; // 場所�
 const hold=f=>{ // パネルの開閉で段組みが変わっても、見ていた図の位置を保つ
  const a=[...document.querySelectorAll("#map .node,section h2")].find(x=>{const r=x.getBoundingClientRect();return r.height&&r.top>=0&&r.top<innerHeight}),y=a?.getBoundingClientRect().top;
  f();if(a)scrollBy({top:a.getBoundingClientRect().top-y,behavior:"instant"})};
+// 図の横スクロール。mid なら中央に、そうでなければ見えていないときだけ動かす
+const seek=(k,mid)=>{const b=$("mapbox"),n=$("map").querySelector(`[href="#s-${k}"]`);if(!n)return;
+ const r=n.getBoundingClientRect(),q=b.getBoundingClientRect(),lo=q.left+80;if(mid||r.left<lo||r.right>q.right-16)b.scrollLeft+=mid?r.left-(q.left+q.right-r.width)/2:r.left<lo?r.left-lo:r.right-q.right+16};
+const fit=on=>{const b=$("mapbox"),m=$("map");m.style.zoom="";if(on)m.style.zoom=Math.min(1,b.clientWidth/m.firstElementChild.offsetWidth);$("fit").setAttribute("aria-pressed",on);$("fit").textContent=on?"元の大きさに戻す":"全体を表示"};
+$("fit").onclick=()=>{const on=$("fit").getAttribute("aria-pressed")!=="true";fit(on);if(!on)seek(now(),true)};
+const now=()=>["stop","wait","doing","pr","todo"].map(k=>P.steps.find(s=>V.state[s.id].status===k)).find(Boolean)?.id;
 const show=(k,focus=true)=>{
  if(k&&!P.steps.some(s=>s.id===k))return;
  if(k)was=k;at=k;edit=null;
  hold(()=>{$("peek").hidden=false;document.body.classList.add("peek")});
+ if(k)seek(k,false);
  hash(k?"#s-"+k:"#notes");panel();list();compose();$("pin").scrollTop=0;if(focus)$("pt").focus({preventScroll:true})};
 const shut=()=>{
  if(at===null)return;const k=at;at=null;edit=null;
@@ -291,6 +365,9 @@ const ask=(box,s,r)=>{
   const b=box.querySelector("button"),t=box.querySelector("textarea"),m=box.querySelector(".m");
   b.onclick=()=>t.value.trim()?copy(m,head(`の質問への回答\n作業 ${s.id}（${s.title}）：${q.text}\n→ ${t.value.trim()}`)):msg(m,"回答を書いてください。")}
 };
+{const t=(id,l,x)=>({id,k:"task",l,card:at=>`<div class="node${l==="責任者"?" gate":""}" style="${at}"><small class="tp">${icon(l==="AI"?"AI":"人")}</small><b>${x}</b></div>`}),v=(id,k,l,label)=>({id,k,l,label}),j=(...L)=>L.map(([a,b,t2])=>({a,b,t2}));
+$("rulem").innerHTML=draw("rulea","想定外への対応",["責任者","AI"],...(C?[[v("s","start","AI","想定外を発見"),v("x","xor","AI","取り消せて、契約も変わらない？"),t("go","AI","暫定案で進め、判断カードを出す"),v("e1","end","AI","作業を継続"),t("stop","AI","その作業と依存先だけを停止"),t("ask","責任者","判断する"),v("e2","end","責任者","対応が決定")],j(["s","x"],["x","go","はい"],["go","e1"],["x","stop","いいえ"],["stop","ask"],["ask","e2"])]
+:[[v("s","start","AI","想定外を発見"),t("stop","AI","全作業を停止"),t("tell","AI","このページに、事実・影響・選択肢・推奨を記載"),t("ask","責任者","判断する"),t("plan","AI","計画を更新して再開"),v("e","end","AI","作業を再開済み")],j(["s","stop"],["stop","tell"],["tell","ask"],["ask","plan"],["plan","e"])]),172,88)}
 const Q=P.stop_rules;$("rules").innerHTML=[["AIが進める",Q.go],["進めて記録する",Q.note],["止まって聞く",Q.stop]].map(([t,l])=>`<div><h3>${t}</h3><ul>${l.map(x=>`<li>${E(x)}</li>`).join("")}</ul></div>`).join("");
 $("src").innerHTML=(P.sources||[]).length?"根拠："+P.sources.filter(x=>/^https:\/\//.test(x[1])).map(x=>`<a href="${E(x[1])}">${E(x[0])}</a>`).join("、"):"";
 const ASK=D.approved?[]:(P.questions||[]);
@@ -302,7 +379,7 @@ $("f").onsubmit=e=>{e.preventDefault();
  const left=ASK.filter(a=>!pick(a)).length;
  const txt=head(`第${D.plan.version??1}版への回答\n`)+ASK.map((a,i)=>`${i+1}. ${a.q}\n→ ${pick(a)||"未回答"}`).join("\n")+($("note").value?`\n補足：${$("note").value}`:"");
  copy($("msg"),txt,left?`コピーしました。未回答が${left}件あります。チャットに貼ってください。`:undefined)}}
-paint();route(false);
+paint();seek(now(),true);route(false);
 (async()=>{
  const live=$("live"),off=()=>{live.textContent="進捗を読み込めません。表示は、このページを作った時点のものです。"};
  let timer=setTimeout(off,10000);
