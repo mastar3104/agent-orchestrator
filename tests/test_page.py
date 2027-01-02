@@ -76,6 +76,25 @@ class PageTest(MissionCase):
             self.assertIn(text, out["body"])
         self.assertEqual((out["next"], out["prev"], out["closed"], out["focus"]), (True, "計画", True, True))
 
+    def test_map_is_drawn_as_bpmn(self):
+        step = lambda i, who, *deps: dict(id=i, row=1, who=who, title=i, why="理由", detail="内容", evidence="証拠", deps=list(deps))
+        first = self.plan["steps"][0]["id"]
+        # c は a の後なので、c から見た first への依存は線にしない
+        self.plan["steps"] = [self.plan["steps"][0], step("a", "AI", first), step("b", "人", first), step("c", "AI", first, "a", "b"), step("d", "gate", "c"), step("e", "AI", first)]
+        self.save_plan()
+        out = self.drive("""const all=q=>[...document.querySelectorAll("#map "+q)],box=all(".node").map(n=>n.getBoundingClientRect());
+          window.more={lanes:all(".hd div").map(x=>x.textContent),edges:all("[data-e]").map(x=>x.dataset.e).sort(),
+           kinds:all("[data-k]").map(x=>x.dataset.k).sort(),nodes:box.length,
+           hit:box.some((a,i)=>box.slice(i+1).some(b=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom)),
+           lane:["b","d","a"].map(k=>node(k).getBoundingClientRect().top)};
+          $("fit").click();more.fit=$("map").getBoundingClientRect().width<=$("mapbox").clientWidth+1""")
+        self.assertEqual(out["lanes"][1:], ["責任者", "担当者（人）", "AI"])
+        self.assertEqual(out["kinds"], ["and", "and", "end", "end", "start"])
+        s = f"s-{first}"
+        self.assertEqual(out["edges"], sorted([f"start|{s}", f"{s}|{s}>", f"{s}>|s-a", f"{s}>|s-b", f"{s}>|s-e", "s-a|>s-c", "s-b|>s-c", ">s-c|s-c", "s-c|s-d", "s-d|end0", "s-e|end1"]))
+        self.assertEqual((out["nodes"], out["hit"], out["fit"]), (6, False, True))
+        self.assertTrue(out["lane"][1] < out["lane"][0] < out["lane"][2])
+
     def test_old_plan_without_a_reason_is_still_shown(self):
         del self.task["why"]
         self.save_plan()
